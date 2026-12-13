@@ -125,6 +125,7 @@
   var sourceEl = document.getElementById("source");
   var replyEl = document.getElementById("reply");
   var plainText = "";
+  var payloadData = {};
 
   if (window.Telegram && Telegram.WebApp) {
     try {
@@ -266,6 +267,7 @@
   }
 
   function render(data) {
+    payloadData = data || {};
     var title = String(data.title || "Equation view").slice(0, 180);
     titleEl.textContent = title;
     document.title = title + " — Quantarix AI";
@@ -350,39 +352,102 @@
       document.head.appendChild(s);
     });
   }
-  document.getElementById("printBtn").addEventListener("click", async function () {
-    var btn = this, old = btn.textContent;
-    btn.disabled = true; btn.textContent = "PDF হচ্ছে…";
-    try {
-      if (!window.html2canvas) await loadScript("vendor/pdf/html2canvas.min.js");
-      if (!window.jspdf) await loadScript("vendor/pdf/jspdf.umd.min.js");
-      var el = document.getElementById("reply");
-      var canvas = await window.html2canvas(el, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
-      var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-      var pageW = 210, pageH = 297, margin = 10, imgW = pageW - margin * 2;
-      var imgH = canvas.height * imgW / canvas.width;
-      var usable = pageH - margin * 2;
-      if (imgH <= usable) {
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, imgW, imgH);
-      } else {
-        var sliceH = Math.floor(canvas.width * usable / imgW);
-        for (var y = 0, page = 0; y < canvas.height; y += sliceH, page++) {
-          var h = Math.min(sliceH, canvas.height - y);
-          var part = document.createElement("canvas");
-          part.width = canvas.width; part.height = h;
-          part.getContext("2d").drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-          if (page) pdf.addPage();
-          pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, imgW, h * imgW / canvas.width);
-        }
-      }
-      var name = (document.getElementById("title").textContent || "Quantarix AI").replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 60) || "Quantarix AI";
-      pdf.save(name + ".pdf");
-      btn.textContent = "PDF হয়েছে ✓";
-    } catch (e) {
-      btn.textContent = old;
-      window.print();
+  function pdfFileName() {
+    var name = String(payloadData.filename || "").trim();
+    if (!name) {
+      name = (titleEl.textContent || "Quantarix AI")
+        .replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ")
+        .trim().slice(0, 60) || "Quantarix AI";
+      name += ".pdf";
     }
-    setTimeout(function () { btn.disabled = false; btn.textContent = old; }, 2500);
+    return /\.pdf$/i.test(name) ? name : name + ".pdf";
+  }
+
+  async function buildPdfBlob() {
+    if (!window.html2canvas) await loadScript("vendor/pdf/html2canvas.min.js");
+    if (!window.jspdf) await loadScript("vendor/pdf/jspdf.umd.min.js");
+    var canvas = await window.html2canvas(replyEl, {
+      scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    var pdf = new window.jspdf.jsPDF(
+      { unit: "mm", format: "a4", orientation: "portrait" });
+    var pageW = 210, pageH = 297, margin = 10, imgW = pageW - margin * 2;
+    var imgH = canvas.height * imgW / canvas.width;
+    var usable = pageH - margin * 2;
+    if (imgH <= usable) {
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG",
+                   margin, margin, imgW, imgH);
+    } else {
+      var sliceH = Math.floor(canvas.width * usable / imgW);
+      for (var y = 0, page = 0; y < canvas.height; y += sliceH, page++) {
+        var h = Math.min(sliceH, canvas.height - y);
+        var part = document.createElement("canvas");
+        part.width = canvas.width; part.height = h;
+        part.getContext("2d").drawImage(
+          canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+        if (page) pdf.addPage();
+        pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG",
+                     margin, margin, imgW, h * imgW / canvas.width);
+      }
+    }
+    return pdf.output("blob");
+  }
+
+  // PDF button (Tamim, 2026-12-13): one tap -> PDF on the device.
+  // Telegram's downloadFile needs an HTTPS URL and blob downloads
+  // do not save in the Android WebView, so inside Telegram the bot
+  // sends the PDF as a chat document (auto-downloaded by Telegram):
+  // keyboard launches use sendData; inline/group launches use a
+  // deep link. Outside Telegram, direct blob download.
+  document.getElementById("printBtn").addEventListener("click", async function () {
+    var btn = this, old = "PDF";
+    var tg = (window.Telegram && Telegram.WebApp) || null;
+    var inTelegram = !!(tg && tg.initData);
+    btn.disabled = true;
+    try {
+      if (inTelegram && payloadData.pdf_id &&
+          payloadData.launch === "keyboard" && tg.sendData) {
+        btn.textContent = "PDF পাঠানো হচ্ছে…";
+        tg.sendData(JSON.stringify(
+          { type: "eq_pdf", id: payloadData.pdf_id }));
+        btn.textContent = "PDF chat-এ যাচ্ছে ✓";
+        return;
+      }
+      if (inTelegram && payloadData.pdf_id && tg.openTelegramLink) {
+        btn.textContent = "PDF পাঠানো হচ্ছে…";
+        tg.openTelegramLink("https://t.me/quantarix_ai_bot?start=eqpdf_" +
+                            encodeURIComponent(payloadData.pdf_id));
+        btn.textContent = "chat-এ Start চাপলেই PDF আসবে";
+        return;
+      }
+      btn.textContent = "PDF হচ্ছে…";
+      var blob = await buildPdfBlob();
+      var name = pdfFileName();
+      var file = null;
+      try { file = new File([blob], name, { type: "application/pdf" }); }
+      catch (e) {}
+      if (inTelegram && file && navigator.canShare &&
+          navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        btn.textContent = "PDF হয়েছে ✓";
+        return;
+      }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      btn.textContent = "PDF download হয়েছে ✓";
+    } catch (e) {
+      if (e && e.name === "AbortError") {
+        btn.textContent = old;
+      } else {
+        btn.textContent = "PDF হয়নি, আবার চাপো";
+      }
+    }
+    setTimeout(function () { btn.disabled = false; btn.textContent = old; },
+               3000);
   });
 })();
 </script>
