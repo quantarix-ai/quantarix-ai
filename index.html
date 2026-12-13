@@ -298,7 +298,11 @@
 
   (async function () {
     try {
-      var raw = location.hash ? decodeURIComponent(location.hash.slice(1)) : "";
+      var raw = new URLSearchParams(location.search).get("d") || "";
+      if (!raw && location.hash) {
+        var h = decodeURIComponent(location.hash.slice(1));
+        if (h.indexOf("tgWebApp") !== 0) raw = h;
+      }
       render(raw ? await decodePayload(raw) : sample());
     } catch (e) {
       replyEl.classList.add("error");
