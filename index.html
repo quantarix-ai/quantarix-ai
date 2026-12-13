@@ -105,7 +105,7 @@
   <div class="topbar">
     <div class="actions">
       <button id="copyBtn" type="button">Copy</button>
-      <button id="printBtn" type="button">PDF / Print</button>
+      <button id="printBtn" type="button">PDF</button>
     </div>
   </div>
   <article class="reply" id="reply">
@@ -322,7 +322,47 @@
     }
     setTimeout(function () { btn.textContent = "Copy"; }, 1600);
   });
-  document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src; s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  document.getElementById("printBtn").addEventListener("click", async function () {
+    var btn = this, old = btn.textContent;
+    btn.disabled = true; btn.textContent = "PDF হচ্ছে…";
+    try {
+      if (!window.html2canvas) await loadScript("vendor/pdf/html2canvas.min.js");
+      if (!window.jspdf) await loadScript("vendor/pdf/jspdf.umd.min.js");
+      var el = document.getElementById("reply");
+      var canvas = await window.html2canvas(el, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      var pageW = 210, pageH = 297, margin = 10, imgW = pageW - margin * 2;
+      var imgH = canvas.height * imgW / canvas.width;
+      var usable = pageH - margin * 2;
+      if (imgH <= usable) {
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, imgW, imgH);
+      } else {
+        var sliceH = Math.floor(canvas.width * usable / imgW);
+        for (var y = 0, page = 0; y < canvas.height; y += sliceH, page++) {
+          var h = Math.min(sliceH, canvas.height - y);
+          var part = document.createElement("canvas");
+          part.width = canvas.width; part.height = h;
+          part.getContext("2d").drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+          if (page) pdf.addPage();
+          pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, imgW, h * imgW / canvas.width);
+        }
+      }
+      var name = (document.getElementById("title").textContent || "Quantarix AI").replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 60) || "Quantarix AI";
+      pdf.save(name + ".pdf");
+      btn.textContent = "PDF হয়েছে ✓";
+    } catch (e) {
+      btn.textContent = old;
+      window.print();
+    }
+    setTimeout(function () { btn.disabled = false; btn.textContent = old; }, 2500);
+  });
 })();
 </script>
 </body>
