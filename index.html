@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Quantarix AI — Equation view</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html { background: #f4f4f4; }
+  body {
+    margin: 0;
+    color: #111;
+    background: #f4f4f4;
+    font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell { max-width: 760px; margin: 0 auto; padding: 14px 12px 34px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 4px 4px 12px; color: #333; font-size: 14px; font-weight: 600;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mark {
+    width: 30px; height: 30px; flex: 0 0 auto; display: grid; place-items: center;
+    border: 1.5px solid #111; border-radius: 50%; background: #fff; font-family: Georgia, serif; font-size: 18px;
+  }
+  .actions { display: flex; gap: 7px; flex: 0 0 auto; }
+  button {
+    appearance: none; border: 1px solid #bbb; border-radius: 999px; background: #fff; color: #111;
+    padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer;
+  }
+  button:active { background: #e9e9e9; }
+  .reply {
+    background: #fff; border: 1px solid #ddd; border-radius: 18px 18px 18px 6px;
+    padding: 22px 20px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow-wrap: anywhere;
+  }
+  h1 { margin: 0 0 14px; font-size: 23px; line-height: 1.35; font-weight: 700; }
+  .content > :first-child { margin-top: 0; }
+  .content > :last-child { margin-bottom: 0; }
+  .content p { margin: 0 0 13px; }
+  .content h2, .content h3, .content h4 { margin: 20px 0 8px; line-height: 1.4; }
+  .content h2 { font-size: 20px; } .content h3 { font-size: 18px; } .content h4 { font-size: 17px; }
+  .content ul, .content ol { margin: 6px 0 14px; padding-left: 25px; }
+  .content li { margin: 4px 0; }
+  .content strong { font-weight: 700; }
+  .content a { color: #111; text-decoration: underline; text-underline-offset: 3px; }
+  .content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em;
+    background: #f0f0f0; border-radius: 5px; padding: 1px 5px;
+  }
+  .content pre { overflow-x: auto; background: #f5f5f5; border: 1px solid #e2e2e2; border-radius: 10px; padding: 12px; }
+  .content pre code { background: none; padding: 0; }
+  .content blockquote { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 3px solid #111; color: #222; }
+  .table-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid #ddd; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.55; }
+  th, td { padding: 9px 11px; border-bottom: 1px solid #e4e4e4; text-align: left; vertical-align: top; }
+  th { background: #f2f2f2; font-weight: 700; }
+  tr:last-child td { border-bottom: 0; }
+  figure { margin: 18px 0; text-align: center; }
+  figure svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; color: #111; background: #fff; }
+  figure svg > rect:first-child { fill: #fff; stroke: #ddd; }
+  figcaption { margin-top: 7px; color: #444; font-size: 14.5px; line-height: 1.55; }
+  .eq-display {
+    overflow-x: auto; overflow-y: hidden; padding: 6px 2px; margin: 4px 0 10px;
+    scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  }
+  .eq-display .katex-display { margin: 0; padding: 4px 0; }
+  .katex { font-size: 1.08em; }
+  .katex-display > .katex { white-space: nowrap; }
+  .source {
+    margin-top: 20px; padding-top: 13px; border-top: 1px solid #e3e3e3;
+    color: #444; font-size: 14.5px; line-height: 1.6;
+  }
+  .status { color: #333; }
+  .error { border-color: #111; }
+  .foot { padding: 13px 4px 0; color: #666; font-size: 13.5px; text-align: center; }
+  @media (max-width: 480px) {
+    body { font-size: 16.5px; }
+    .shell { padding: 10px 8px 28px; }
+    .reply { padding: 19px 16px 16px; border-radius: 16px 16px 16px 6px; }
+    h1 { font-size: 21px; }
+    .topbar { font-size: 13.5px; }
+    button { padding: 6px 10px; font-size: 13.5px; }
+  }
+  @media print {
+    html, body { background: #fff; }
+    .shell { max-width: none; padding: 0; }
+    .topbar, .foot { display: none; }
+    .reply { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
+    .eq-display, .table-wrap { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="topbar">
+    <div class="brand"><span class="mark">∑</span><span>Quantarix AI · Equation view</span></div>
+    <div class="actions">
+      <button id="copyBtn" type="button">Copy</button>
+      <button id="printBtn" type="button">PDF / Print</button>
+    </div>
+  </div>
+  <article class="reply" id="reply">
+    <h1 id="title">Equation view</h1>
+    <div class="content status" id="content">উত্তরটা খুলছি…</div>
+    <div class="source" id="source" hidden></div>
+  </article>
+  <div class="foot">পুরো উত্তরটা এই view-তেই দেওয়া হয়েছে</div>
+</main>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var titleEl = document.getElementById("title");
+  var contentEl = document.getElementById("content");
+  var sourceEl = document.getElementById("source");
+  var replyEl = document.getElementById("reply");
+  var plainText = "";
+
+  if (window.Telegram && Telegram.WebApp) {
+    try {
+      Telegram.WebApp.ready();
+      Telegram.WebApp.expand();
+      if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor("#f4f4f4");
+      if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor("#f4f4f4");
+    } catch (e) {}
+  }
+
+  function b64urlToBytes(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function decodePayload(raw) {
+    if (!raw) return null;
+    var dot = raw.indexOf(".");
+    if (dot < 1) throw new Error("bad payload");
+    var kind = raw.slice(0, dot), bytes = b64urlToBytes(raw.slice(dot + 1));
+    if (kind === "g") {
+      if (!("DecompressionStream" in window)) throw new Error("gzip unsupported");
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else if (kind !== "r") {
+      throw new Error("bad payload kind");
+    }
+    return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  }
+
+  function wrapTables(root) {
+    root.querySelectorAll("table").forEach(function (table) {
+      if (table.parentElement && table.parentElement.classList.contains("table-wrap")) return;
+      var wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
+  }
+
+  function sanitizeInPlace(root) {
+    var bad = "script,style,iframe,object,embed,form,input,button,link,meta,base,img,video,audio,source";
+    root.querySelectorAll(bad).forEach(function (el) { el.remove(); });
+    root.querySelectorAll("*").forEach(function (el) {
+      Array.prototype.slice.call(el.attributes || []).forEach(function (attr) {
+        var name = attr.name.toLowerCase(), value = attr.value || "";
+        if (name.indexOf("on") === 0 || name === "style" || name === "srcset" ||
+            name === "formaction" || name === "xlink:href" ||
+            ((name === "href" || name === "src") && !/^https:\/\//i.test(value))) {
+          el.removeAttribute(attr.name);
+        }
+        if ((name === "fill" || name === "stroke") &&
+            !/^(none|currentColor|black|white|gr[ae]y|transparent|#[0-9a-f]{3,8})$/i.test(value.trim())) {
+          el.setAttribute(attr.name, "#111");
+        }
+      });
+      if (el.tagName && el.tagName.toLowerCase() === "a") {
+        el.setAttribute("target", "_blank");
+        el.setAttribute("rel", "noopener noreferrer");
+      }
+    });
+  }
+
+  function renderMath(root) {
+    if (!window.katex) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        var parent = node.parentElement;
+        if (!parent || parent.closest("code,pre,svg,.katex")) return NodeFilter.FILTER_REJECT;
+        return /\\[\[(]|\$\$/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    var pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$/g;
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, frag = document.createDocumentFragment(), last = 0, m;
+      pattern.lastIndex = 0;
+      while ((m = pattern.exec(text)) !== null) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var tex = (m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3])).trim();
+        var display = m[2] === undefined;
+        var span = document.createElement(display ? "div" : "span");
+        if (display) span.className = "eq-display";
+        try {
+          katex.render(tex, span, { displayMode: display, throwOnError: false, strict: "ignore", trust: false });
+        } catch (e) {
+          span.textContent = tex;
+        }
+        frag.appendChild(span);
+        last = pattern.lastIndex;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  function fitDisplayEquations(root) {
+    root.querySelectorAll(".eq-display").forEach(function (box) {
+      var inner = box.querySelector(".katex");
+      if (!inner) return;
+      inner.style.transform = "";
+      box.style.height = "";
+      var htmlEl = inner.querySelector(".katex-html");
+      var available = box.clientWidth - 8;
+      var needed = Math.max(inner.scrollWidth, box.scrollWidth,
+                            htmlEl ? htmlEl.scrollWidth : 0);
+      if (needed > available && available > 0) {
+        var scale = Math.max(0.62, available / needed);
+        inner.style.transform = "scale(" + scale + ")";
+        inner.style.transformOrigin = "center top";
+        box.style.height = Math.ceil(inner.offsetHeight * scale + 20) + "px";
+        box.style.overflowX = "auto";
+      }
+    });
+  }
+
+  function render(data) {
+    var title = String(data.title || "Equation view").slice(0, 180);
+    titleEl.textContent = title;
+    document.title = title + " — Quantarix AI";
+
+    var dirty = String(data.html || "");
+    if (!dirty) throw new Error("empty answer");
+    contentEl.className = "content";
+    contentEl.innerHTML = dirty;
+    sanitizeInPlace(contentEl);
+    wrapTables(contentEl);
+
+    if (data.source) {
+      sourceEl.hidden = false;
+      sourceEl.textContent = "সূত্র: " + String(data.source);
+    }
+
+    renderMath(contentEl);
+    fitDisplayEquations(contentEl);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { fitDisplayEquations(contentEl); });
+    }
+    setTimeout(function () { fitDisplayEquations(contentEl); }, 350);
+    plainText = title + "\n\n" + contentEl.innerText.trim() +
+      (data.source ? "\n\nসূত্র: " + data.source : "");
+  }
+
+  function sample() {
+    return {
+      title: "Eigenvalue বের করার সমাধান",
+      html: "<p>ধরি,</p><p>\\[A=\\begin{bmatrix}2&1\\\\1&2\\end{bmatrix}\\]</p>" +
+        "<p>Eigenvalue বের করতে characteristic equation লিখি:</p>" +
+        "<p>\\[\\det(A-\\lambda I)=\\begin{vmatrix}2-\\lambda&1\\\\1&2-\\lambda\\end{vmatrix}=(2-\\lambda)^2-1=0\\]</p>" +
+        "<p>তাই \\(\\lambda=1\\) অথবা \\(\\lambda=3\\)।</p>" +
+        "<figure><svg viewBox=\"0 0 320 190\" role=\"img\" aria-label=\"Number line showing eigenvalues 1 and 3\">" +
+        "<line x1=\"25\" y1=\"105\" x2=\"295\" y2=\"105\" stroke=\"#111\" stroke-width=\"2\"/>" +
+        "<path d=\"M295 105 l-11 -6 v12 z\" fill=\"#111\"/>" +
+        "<line x1=\"105\" y1=\"94\" x2=\"105\" y2=\"116\" stroke=\"#111\" stroke-width=\"2\"/>" +
+        "<line x1=\"225\" y1=\"94\" x2=\"225\" y2=\"116\" stroke=\"#111\" stroke-width=\"2\"/>" +
+        "<circle cx=\"105\" cy=\"105\" r=\"6\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"2\"/>" +
+        "<circle cx=\"225\" cy=\"105\" r=\"6\" fill=\"#111\"/>" +
+        "<text x=\"105\" y=\"82\" text-anchor=\"middle\" font-size=\"17\">λ = 1</text>" +
+        "<text x=\"225\" y=\"82\" text-anchor=\"middle\" font-size=\"17\">λ = 3</text>" +
+        "<text x=\"105\" y=\"142\" text-anchor=\"middle\" font-size=\"15\">1</text>" +
+        "<text x=\"225\" y=\"142\" text-anchor=\"middle\" font-size=\"15\">3</text></svg>" +
+        "<figcaption>দুইটি eigenvalue সংখ্যারেখায় দেখানো হয়েছে।</figcaption></figure>",
+      source: "Quantarix AI equation view-এর নমুনা"
+    };
+  }
+
+  (async function () {
+    try {
+      var raw = location.hash ? decodeURIComponent(location.hash.slice(1)) : "";
+      render(raw ? await decodePayload(raw) : sample());
+    } catch (e) {
+      replyEl.classList.add("error");
+      titleEl.textContent = "উত্তরটা খোলা গেল না";
+      contentEl.className = "content";
+      contentEl.innerHTML = "<p>Linkটা অসম্পূর্ণ হতে পারে। Telegram chat-এ ফিরে গিয়ে buttonটা আবার চাপুন, অথবা প্রশ্নটা আবার পাঠান।</p>";
+      plainText = contentEl.innerText;
+    }
+  })();
+
+  document.getElementById("copyBtn").addEventListener("click", async function () {
+    var btn = this;
+    try {
+      await navigator.clipboard.writeText(plainText);
+      btn.textContent = "Copied";
+    } catch (e) {
+      btn.textContent = "Copy হয়নি";
+    }
+    setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+  });
+  document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
+})();
+</script>
+</body>
+</html>
