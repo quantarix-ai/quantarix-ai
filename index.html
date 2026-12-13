@@ -245,6 +245,26 @@
     });
   }
 
+
+  function fixSvgLabels(root) {
+    var map = {lambda:"\u03bb", alpha:"\u03b1", beta:"\u03b2", gamma:"\u03b3",
+      theta:"\u03b8", mu:"\u03bc", sigma:"\u03c3", pi:"\u03c0", phi:"\u03c6",
+      infty:"\u221e", leq:"\u2264", geq:"\u2265", neq:"\u2260", times:"\u00d7",
+      cdot:"\u00b7", pm:"\u00b1", approx:"\u2248", rightarrow:"\u2192",
+      to:"\u2192", sqrt:"\u221a", sum:"\u2211", int:"\u222b", Delta:"\u0394"};
+    root.querySelectorAll("svg text").forEach(function (t) {
+      var s = t.textContent || "";
+      if (s.indexOf("\\") === -1) return;
+      s = s.replace(/\\[()\[\]]/g, "")
+           .replace(/\\(lambda|alpha|beta|gamma|theta|mu|sigma|pi|phi|infty|leq|geq|neq|times|cdot|pm|approx|rightarrow|to|sqrt|sum|int|Delta)\b/g,
+                    function (m, k) { return map[k] || m; })
+           .replace(/\\[a-zA-Z]+/g, "")
+           .replace(/[{}]/g, "")
+           .replace(/\s+/g, " ").trim();
+      t.textContent = s;
+    });
+  }
+
   function render(data) {
     var title = String(data.title || "Equation view").slice(0, 180);
     titleEl.textContent = title;
@@ -255,6 +275,7 @@
     contentEl.className = "content";
     contentEl.innerHTML = dirty;
     sanitizeInPlace(contentEl);
+    fixSvgLabels(contentEl);
     wrapTables(contentEl);
 
     if (data.source) {
