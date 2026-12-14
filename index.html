@@ -203,21 +203,118 @@
     font-size: 13.5px; margin-bottom: 2px;
   }
   @media print { .pager { display: none; } }
-  /* Follow-up via Firebase queue (Tamim, 2026-12-14): ask a
-     follow-up inside Quant View; bot answers in chat. */
-  .followup { margin-top: 22px; border-top: 1px solid var(--border-soft);
-    padding-top: 16px; }
-  .followup label { display:block; font-weight:600; font-size:15px;
-    color: var(--muted); margin-bottom: 8px; }
-  .followup textarea { width:100%; min-height:64px; resize:vertical;
-    font:inherit; font-size:16px; color:var(--ink);
-    background:var(--btn-bg); border:1px solid var(--btn-border);
-    border-radius:12px; padding:10px 12px; }
-  .followup-row { display:flex; align-items:center; gap:10px;
-    margin-top:10px; }
-  .followup-status { font-size:14px; color:var(--muted); }
-  .pdf-capture .followup { display:none; }
-  @media print { .followup { display:none; } }
+  /* Follow-up (Tamim, 2026-12-15): NOT an inline box at the
+     end. A floating AI icon fixed bottom-centre; tapping it
+     smoothly morphs/expands from the icon into a wide input
+     box, closing collapses it back into the icon. The answer
+     arrives INSIDE Quant View (thread below the content),
+     with a typing indicator until it lands, fail + retry. */
+  body.has-fu-fab .shell { padding-bottom: 120px; }
+  .fu-thread { margin-top: 22px; }
+  .fu-thread:empty { display: none; }
+  .fu-q, .fu-a, .fu-typing, .fu-fail {
+    margin: 14px 0; padding: 13px 15px; line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .fu-q {
+    margin-left: 12%; background: var(--btn-active);
+    border-radius: 16px 16px 6px 16px; white-space: pre-wrap;
+  }
+  .fu-a {
+    margin-right: 4%; background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 16px 6px;
+  }
+  .fu-a > :first-child { margin-top: 0; }
+  .fu-a > :last-child { margin-bottom: 0; }
+  .fu-a p { margin: 0 0 11px; }
+  .fu-a h2, .fu-a h3, .fu-a h4 { margin: 16px 0 7px; line-height: 1.4; }
+  .fu-a ul, .fu-a ol { margin: 6px 0 12px; padding-left: 24px; }
+  .fu-a code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .92em; background: var(--code-bg);
+    border-radius: 5px; padding: 1px 5px;
+  }
+  .fu-a-source {
+    margin-top: 12px; padding-top: 9px;
+    border-top: 1px solid var(--border-soft);
+    color: var(--muted); font-size: 13.5px;
+  }
+  .fu-typing, .fu-fail {
+    margin-right: 30%; color: var(--muted); font-size: 15px;
+    border: 1px dashed var(--border); border-radius: 16px 16px 16px 6px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .fu-dots { display: inline-flex; gap: 4px; }
+  .fu-dots i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--faint); display: block;
+    animation: fuBlink 1.2s infinite ease-in-out;
+  }
+  .fu-dots i:nth-child(2) { animation-delay: .18s; }
+  .fu-dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes fuBlink {
+    0%, 70%, 100% { opacity: .25; transform: translateY(0); }
+    35% { opacity: 1; transform: translateY(-3px); }
+  }
+  .fu-fab {
+    position: fixed; left: 50%; z-index: 55;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    width: 58px; height: 58px; border-radius: 29px;
+    background: var(--card); color: var(--ink);
+    border: 1.5px solid var(--ink);
+    box-shadow: 0 6px 24px rgba(0,0,0,.22);
+    overflow: hidden;
+    transition: width .48s cubic-bezier(.32,.9,.28,1),
+                height .48s cubic-bezier(.32,.9,.28,1),
+                border-radius .48s cubic-bezier(.32,.9,.28,1);
+  }
+  .fu-fab[hidden] { display: none; }
+  .fu-fab.open {
+    width: min(680px, calc(100vw - 20px));
+    height: 196px; border-radius: 24px;
+  }
+  .fu-icon {
+    position: absolute; inset: 0; margin: auto;
+    width: 58px; height: 58px; border: 0; border-radius: 50%;
+    background: transparent; display: grid; place-items: center;
+    padding: 0;
+    transition: opacity .22s ease, transform .35s ease;
+  }
+  .fu-icon svg { width: 28px; height: 28px; display: block; }
+  .fu-fab.open .fu-icon {
+    opacity: 0; pointer-events: none; transform: scale(.45) rotate(40deg);
+  }
+  .fu-panel {
+    position: absolute; inset: 0; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    opacity: 0; transform: scale(.55); transform-origin: 50% 100%;
+    pointer-events: none;
+    transition: opacity .3s ease .1s,
+                transform .48s cubic-bezier(.32,.9,.28,1);
+  }
+  .fu-fab.open .fu-panel {
+    opacity: 1; transform: scale(1); pointer-events: auto;
+  }
+  .fu-panel-head {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 15px; color: var(--muted);
+  }
+  .fu-panel-head svg { width: 19px; height: 19px; flex: 0 0 auto; }
+  .fu-panel-head .fu-close {
+    margin-left: auto; padding: 2px 10px; font-size: 14px;
+  }
+  .fu-panel textarea {
+    flex: 1; width: 100%; min-height: 0; resize: none;
+    font: inherit; font-size: 16px; color: var(--ink);
+    background: var(--btn-bg); border: 1px solid var(--btn-border);
+    border-radius: 12px; padding: 9px 11px;
+  }
+  .fu-row { display: flex; align-items: center; gap: 10px; }
+  .fu-status { font-size: 13.5px; color: var(--muted); flex: 1; }
+  .pdf-capture .fu-typing, .pdf-capture .fu-fail { display: none; }
+  @media print { .fu-fab, .fu-typing, .fu-fail { display: none; } }
 
   .error { border-color: var(--ink); }
   @media (max-width: 480px) {
@@ -253,17 +350,36 @@
     <div class="content status" id="content">উত্তরটা খুলছি…</div>
     <div class="source" id="source" hidden></div>
     <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
-    <section class="followup" id="followup" hidden>
-      <label for="followupText">Follow-up প্রশ্ন করো</label>
-      <textarea id="followupText" maxlength="1000"
-        placeholder="এই উত্তরটা নিয়ে আর কিছু জানতে চাইলে লেখো…"></textarea>
-      <div class="followup-row">
-        <button id="followupSend" type="button">Send</button>
-        <span class="followup-status" id="followupStatus"></span>
-      </div>
-    </section>
+    <section class="fu-thread" id="fuThread" aria-live="polite"></section>
   </article>
 </main>
+
+<!-- Floating AI follow-up (Tamim, 2026-12-15): fixed
+     bottom-centre icon morphing into the input box. -->
+<div class="fu-fab" id="fuFab" hidden>
+  <button class="fu-icon" id="fuIcon" type="button"
+    aria-label="Follow-up প্রশ্ন করো" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6L5.5 9l4.8-1.4z"/><path d="M18.6 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/><path d="M5.2 15.8l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>
+  </button>
+  <div class="fu-panel" id="fuPanel">
+    <div class="fu-panel-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6L5.5 9l4.8-1.4z"/><path d="M18.6 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/></svg>
+      <span>Follow-up প্রশ্ন করো</span>
+      <button class="fu-close" id="fuClose" type="button"
+        aria-label="বন্ধ করো">✕</button>
+    </div>
+    <textarea id="fuText" maxlength="1000"
+      placeholder="এই উত্তরটা নিয়ে আর কিছু জানতে চাইলে লেখো…"></textarea>
+    <div class="fu-row">
+      <span class="fu-status" id="fuStatus"></span>
+      <button id="fuSend" type="button">Send</button>
+    </div>
+  </div>
+</div>
 
 <div class="table-overlay" id="tableOverlay" hidden>
   <div class="table-dialog" role="dialog" aria-modal="true" aria-label="Table">
@@ -549,16 +665,30 @@
   }
 
 
-  // ===== Firebase follow-up queue (Tamim, 2026-12-14) =====
-  // ONE place to fill: paste the Firebase web config values
-  // (apiKey + projectId) here AND in firebase_config.json for
-  // the bot. Empty = follow-up box stays hidden.
+  // ===== Firebase follow-up (Tamim, 2026-12-14/15) =====
+  // Floating AI icon fixed bottom-centre; tap -> it smoothly
+  // expands/morphs from the icon into a wide input box, close
+  // collapses back. The question is written to Firestore
+  // (quantview_followups); the bot writes the answer back into
+  // the SAME doc and this page polls that one doc by id, so the
+  // answer appears INSIDE Quant View (typing dots until then,
+  // fail + retry on error/timeout). Polling one doc needs the
+  // Firestore rules "allow get" (see firestore.rules.txt);
+  // until those rules are published, a 403 shows the fail state
+  // gracefully instead of hanging.
+  // ONE config place: apiKey + projectId here AND in
+  // firebase_config.json for the bot. Empty = icon stays hidden.
   var FIREBASE_CONFIG = { apiKey: "AIzaSyCvZDw3pBX8ZIRPVOTCPBIPB2l4VblI8Zo", projectId: "quantarix-ai" };
-  var followupEl = document.getElementById("followup");
-  var followupTextEl = document.getElementById("followupText");
-  var followupSendEl = document.getElementById("followupSend");
-  var followupStatusEl = document.getElementById("followupStatus");
-  var followupBusy = false;
+  var fuFabEl = document.getElementById("fuFab");
+  var fuIconEl = document.getElementById("fuIcon");
+  var fuCloseEl = document.getElementById("fuClose");
+  var fuTextEl = document.getElementById("fuText");
+  var fuSendEl = document.getElementById("fuSend");
+  var fuStatusEl = document.getElementById("fuStatus");
+  var fuThreadEl = document.getElementById("fuThread");
+  var fuBusy = false;
+  var FU_POLL_MS = 2500;
+  var FU_TIMEOUT_MS = 180000;
 
   function telegramUser() {
     try {
@@ -570,11 +700,31 @@
   function maybeShowFollowup(data) {
     // Only for real bot answers (payload carries a context id),
     // only when Firebase is configured, only inside Telegram
-    // (we need the user id so the bot can reply in chat).
+    // (we need the user id so the bot knows whose question).
     var ok = !!(data && data.ctx && FIREBASE_CONFIG.apiKey &&
                 FIREBASE_CONFIG.projectId && telegramUser());
-    followupEl.hidden = !ok;
+    fuFabEl.hidden = !ok;
+    document.body.classList.toggle("has-fu-fab", ok);
+    if (!ok) closeFuPanel();
   }
+  function openFuPanel() {
+    fuFabEl.classList.add("open");
+    fuIconEl.setAttribute("aria-expanded", "true");
+    setTimeout(function () { fuTextEl.focus(); }, 320);
+  }
+  function closeFuPanel() {
+    fuFabEl.classList.remove("open");
+    fuIconEl.setAttribute("aria-expanded", "false");
+    if (document.activeElement === fuTextEl) fuTextEl.blur();
+  }
+  fuIconEl.addEventListener("click", openFuPanel);
+  fuCloseEl.addEventListener("click", closeFuPanel);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && fuFabEl.classList.contains("open")) {
+      closeFuPanel();
+    }
+  });
+
   function fsStr(v) { return { stringValue: String(v == null ? "" : v) }; }
   function followupDoc(user, question) {
     return { fields: {
@@ -589,41 +739,188 @@
       status: fsStr("new")
     } };
   }
-  async function sendFollowup() {
-    if (followupBusy) return;
-    var q = (followupTextEl.value || "").trim();
-    var user = telegramUser();
-    if (!q) { followupStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return; }
-    if (!user) {
-      followupStatusEl.textContent =
-        "Telegram থেকে খুললে follow-up করা যাবে।"; return;
+  function fsBase() {
+    return "https://firestore.googleapis.com/v1/projects/" +
+      encodeURIComponent(FIREBASE_CONFIG.projectId) +
+      "/databases/(default)/documents/quantview_followups";
+  }
+  function fsField(fields, name) {
+    var v = (fields || {})[name];
+    if (!v) return "";
+    if (v.stringValue !== undefined) return v.stringValue;
+    if (v.integerValue !== undefined) return v.integerValue;
+    if (v.arrayValue && v.arrayValue.values) {
+      return v.arrayValue.values.map(function (x) {
+        return x.stringValue || "";
+      }).join("");
     }
-    followupBusy = true;
-    followupSendEl.disabled = true;
-    followupStatusEl.textContent = "পাঠাচ্ছি…";
+    return "";
+  }
+
+  function fuScroll(el) {
+    try { el.scrollIntoView({ behavior: "smooth", block: "end" }); }
+    catch (e) {}
+  }
+  function fuAddQuestion(q) {
+    var div = document.createElement("div");
+    div.className = "fu-q";
+    div.textContent = q;
+    fuThreadEl.appendChild(div);
+    fuScroll(div);
+    return div;
+  }
+  function fuAddTyping() {
+    var div = document.createElement("div");
+    div.className = "fu-typing";
+    div.setAttribute("role", "status");
+    div.innerHTML = '<span class="fu-dots" aria-hidden="true">' +
+      "<i></i><i></i><i></i></span><span>উত্তর তৈরি হচ্ছে…</span>";
+    fuThreadEl.appendChild(div);
+    fuScroll(div);
+    return div;
+  }
+  function fuShowFail(typingEl, q, msg) {
+    var div = document.createElement("div");
+    div.className = "fu-fail";
+    var span = document.createElement("span");
+    span.textContent = msg || "উত্তরটা আনা যায়নি।";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fu-retry";
+    btn.textContent = "আবার চেষ্টা করো";
+    btn.addEventListener("click", function () {
+      div.remove();
+      askFollowup(q, true);
+    });
+    div.appendChild(span);
+    div.appendChild(btn);
+    if (typingEl && typingEl.parentNode) {
+      typingEl.parentNode.replaceChild(div, typingEl);
+    } else {
+      fuThreadEl.appendChild(div);
+    }
+    fuScroll(div);
+  }
+  function fuShowAnswer(typingEl, fields) {
+    var div = document.createElement("div");
+    div.className = "fu-a content";
+    var body = document.createElement("div");
+    body.innerHTML = fsField(fields, "answer_html_parts") ||
+                     fsField(fields, "answer_html") || "";
+    if (!body.innerHTML.trim()) {
+      var p = document.createElement("p");
+      p.textContent = fsField(fields, "answer_text") || "";
+      body.appendChild(p);
+    }
+    sanitizeInPlace(body);
+    fixSvgLabels(body);
+    div.appendChild(body);
+    var src = fsField(fields, "answer_source");
+    if (src) {
+      var s = document.createElement("div");
+      s.className = "fu-a-source";
+      s.textContent = "Source: " + src;
+      div.appendChild(s);
+    }
+    if (typingEl && typingEl.parentNode) {
+      typingEl.parentNode.replaceChild(div, typingEl);
+    } else {
+      fuThreadEl.appendChild(div);
+    }
+    // Same rendering pipeline as the main answer: tables get
+    // scroll + Expand, KaTeX renders, equations fit.
+    wrapTables(div);
+    renderMath(div);
+    fitDisplayEquations(div);
+    updateTableHints(div);
+    setTimeout(function () {
+      fitDisplayEquations(div);
+      updateTableHints(div);
+    }, 350);
+    fuScroll(div);
+    return div;
+  }
+
+  async function pollFollowup(docId, typingEl, q) {
+    var deadline = Date.now() + FU_TIMEOUT_MS;
+    var url = fsBase() + "/" + encodeURIComponent(docId) +
+      "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
+    while (Date.now() < deadline) {
+      await new Promise(function (r) { setTimeout(r, FU_POLL_MS); });
+      var res;
+      try { res = await fetch(url); }
+      catch (e) { continue; }  // transient network: keep typing
+      if (res.status === 403 || res.status === 401) {
+        // Rules with "allow get" not published yet.
+        fuShowFail(typingEl, q,
+          "উত্তর পড়ার permission এখনো চালু হয়নি।");
+        return;
+      }
+      if (res.status === 404) {
+        fuShowFail(typingEl, q, "উত্তরটা পাওয়া যায়নি।");
+        return;
+      }
+      if (!res.ok) continue;
+      var doc = await res.json().catch(function () { return null; });
+      var fields = (doc && doc.fields) || {};
+      var status = fsField(fields, "status");
+      if (status === "done") { fuShowAnswer(typingEl, fields); return; }
+      if (status === "error") {
+        fuShowFail(typingEl, q, "উত্তর তৈরি করা যায়নি।");
+        return;
+      }
+      // status new/processing: keep the typing indicator.
+    }
+    fuShowFail(typingEl, q,
+      "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।");
+  }
+
+  async function askFollowup(q, isRetry) {
+    var user = telegramUser();
+    if (!user) {
+      fuStatusEl.textContent =
+        "Telegram থেকে খুললে follow-up করা যাবে।";
+      return;
+    }
+    if (fuBusy) return;
+    fuBusy = true;
+    fuSendEl.disabled = true;
+    if (!isRetry) fuAddQuestion(q);
+    var typingEl = fuAddTyping();
     try {
-      var url = "https://firestore.googleapis.com/v1/projects/" +
-        encodeURIComponent(FIREBASE_CONFIG.projectId) +
-        "/databases/(default)/documents/quantview_followups?key=" +
-        encodeURIComponent(FIREBASE_CONFIG.apiKey);
-      var res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(followupDoc(user, q.slice(0, 1000)))
-      });
+      var res = await fetch(
+        fsBase() + "?key=" +
+          encodeURIComponent(FIREBASE_CONFIG.apiKey), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(followupDoc(user, q.slice(0, 1000)))
+        });
       if (!res.ok) throw new Error("firestore " + res.status);
-      followupTextEl.value = "";
-      followupStatusEl.textContent =
-        "✅ পাঠানো হয়েছে — উত্তর bot-এর chat-এ আসবে।";
+      var created = await res.json();
+      var docId = String(created.name || "").split("/").pop();
+      if (!docId) throw new Error("no doc id");
+      await pollFollowup(docId, typingEl, q);
     } catch (e) {
-      followupStatusEl.textContent =
-        "পাঠানো যায়নি, আবার চেষ্টা করো।";
+      fuShowFail(typingEl, q, "প্রশ্নটা পাঠানো যায়নি।");
     } finally {
-      followupBusy = false;
-      followupSendEl.disabled = false;
+      fuBusy = false;
+      fuSendEl.disabled = false;
     }
   }
-  followupSendEl.addEventListener("click", sendFollowup);
+
+  async function sendFollowup() {
+    var q = (fuTextEl.value || "").trim();
+    if (!q) { fuStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return; }
+    if (fuBusy) {
+      fuStatusEl.textContent = "আগের উত্তরটা আসুক আগে…";
+      return;
+    }
+    fuStatusEl.textContent = "";
+    fuTextEl.value = "";
+    closeFuPanel();  // morph back into the AI icon
+    askFollowup(q, false);
+  }
+  fuSendEl.addEventListener("click", sendFollowup);
 
   function render(data) {
     payloadData = data || {};
@@ -763,7 +1060,7 @@
     // table view) must scroll that, not change the page.
     if (!tableOverlayEl.hidden ||
         (e.target.closest &&
-         e.target.closest(".table-wrap,.eq-display"))) {
+         e.target.closest(".table-wrap,.eq-display,.fu-fab,textarea"))) {
       touchX = null; return;
     }
     if (e.touches.length !== 1) { touchX = null; return; }
