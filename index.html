@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quant View</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -12,12 +13,39 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
 <style>
+  /* Theme (Tamim, 2026-12-14): Light/Dark beside Copy; last
+     selected theme persists (localStorage) for next time. */
+  :root {
+    --bg:#f4f4f4; --card:#fff; --ink:#111; --muted:#444; --faint:#666;
+    --hint:#777; --border:#ddd; --border-soft:#e3e3e3; --row:#e4e4e4;
+    --btn-bg:#fff; --btn-border:#bbb; --btn-active:#e9e9e9;
+    --code-bg:#f0f0f0; --pre-bg:#f5f5f5; --pre-border:#e2e2e2;
+    --th-bg:#f2f2f2; --shadow:rgba(0,0,0,.06);
+    --current-bg:#111; --current-ink:#fff;
+  }
+  html[data-theme="dark"] {
+    --bg:#121212; --card:#1c1c1c; --ink:#f0f0f0; --muted:#c9c9c9; --faint:#a8a8a8;
+    --hint:#9a9a9a; --border:#3a3a3a; --border-soft:#333; --row:#333;
+    --btn-bg:#262626; --btn-border:#4a4a4a; --btn-active:#333;
+    --code-bg:#2a2a2a; --pre-bg:#232323; --pre-border:#383838;
+    --th-bg:#2a2a2a; --shadow:rgba(0,0,0,.4);
+    --current-bg:#f0f0f0; --current-ink:#111;
+  }
+  /* PDF capture always light/printable, whatever the theme. */
+  .pdf-capture {
+    --card:#fff; --ink:#111; --muted:#444; --faint:#666; --hint:#777;
+    --border:#ddd; --border-soft:#e3e3e3; --row:#e4e4e4;
+    --code-bg:#f0f0f0; --pre-bg:#f5f5f5; --pre-border:#e2e2e2; --th-bg:#f2f2f2;
+    --current-bg:#111; --current-ink:#fff;
+    background:#fff !important; color:#111 !important;
+  }
+  .pdf-capture figure svg { filter:none !important; }
   * { box-sizing: border-box; }
-  html { background: #f4f4f4; }
+  html { background: var(--bg); }
   body {
     margin: 0;
-    color: #111;
-    background: #f4f4f4;
+    color: var(--ink);
+    background: var(--bg);
     font-family: "Noto Serif Bengali", "Tiro Bangla", Georgia, serif;
     font-size: 17px;
     line-height: 1.75;
@@ -26,22 +54,22 @@
   .shell { max-width: 760px; margin: 0 auto; padding: 14px 12px 34px; }
   .topbar {
     display: flex; align-items: center; justify-content: flex-end; gap: 12px;
-    padding: 4px 4px 12px; color: #333; font-size: 14px; font-weight: 600;
+    padding: 4px 4px 12px; color: var(--muted); font-size: 14px; font-weight: 600;
   }
   .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .mark {
     width: 30px; height: 30px; flex: 0 0 auto; display: grid; place-items: center;
-    border: 1.5px solid #111; border-radius: 50%; background: #fff; font-family: Georgia, serif; font-size: 18px;
+    border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); font-family: Georgia, serif; font-size: 18px;
   }
   .actions { display: flex; gap: 7px; flex: 0 0 auto; }
   button {
-    appearance: none; border: 1px solid #bbb; border-radius: 999px; background: #fff; color: #111;
+    appearance: none; border: 1px solid var(--btn-border); border-radius: 999px; background: var(--btn-bg); color: var(--ink);
     padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer;
   }
-  button:active { background: #e9e9e9; }
+  button:active { background: var(--btn-active); }
   .reply {
-    background: #fff; border: 1px solid #ddd; border-radius: 18px 18px 18px 6px;
-    padding: 22px 20px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); overflow-wrap: anywhere;
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px 18px 18px 6px;
+    padding: 22px 20px 18px; box-shadow: 0 1px 3px var(--shadow); overflow-wrap: anywhere;
   }
   h1 { margin: 0 0 14px; font-size: 23px; line-height: 1.35; font-weight: 700; }
   .content > :first-child { margin-top: 0; }
@@ -52,14 +80,14 @@
   .content ul, .content ol { margin: 6px 0 14px; padding-left: 25px; }
   .content li { margin: 4px 0; }
   .content strong { font-weight: 700; }
-  .content a { color: #111; text-decoration: underline; text-underline-offset: 3px; }
+  .content a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .content code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em;
-    background: #f0f0f0; border-radius: 5px; padding: 1px 5px;
+    background: var(--code-bg); border-radius: 5px; padding: 1px 5px;
   }
-  .content pre { overflow-x: auto; background: #f5f5f5; border: 1px solid #e2e2e2; border-radius: 10px; padding: 12px; }
+  .content pre { overflow-x: auto; background: var(--pre-bg); border: 1px solid var(--pre-border); border-radius: 10px; padding: 12px; }
   .content pre code { background: none; padding: 0; }
-  .content blockquote { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 3px solid #111; color: #222; }
+  .content blockquote { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--ink); color: var(--ink); }
   /* Tables (Tamim, 2026-12-14): horizontal scroll inside the
      page, plus an Expand view — landscape (আড়াআড়ি) on mobile,
      same orientation, just bigger, on desktop. */
@@ -68,11 +96,11 @@
     display: flex; align-items: center; justify-content: space-between;
     gap: 10px; margin: 0 2px 6px;
   }
-  .table-scroll-hint { color: #777; font-size: 12.5px; line-height: 1.3; }
+  .table-scroll-hint { color: var(--hint); font-size: 12.5px; line-height: 1.3; }
   .table-expand-btn { padding: 4px 11px; font-size: 13px; flex: 0 0 auto; }
   .table-wrap {
     overflow-x: auto; overflow-y: hidden; max-width: 100%;
-    border: 1px solid #ddd; border-radius: 10px;
+    border: 1px solid var(--border); border-radius: 10px;
     -webkit-overflow-scrolling: touch; scrollbar-width: thin;
     overscroll-behavior-x: contain;
   }
@@ -80,16 +108,16 @@
     width: max-content; min-width: 100%;
     border-collapse: collapse; font-size: 15.5px; line-height: 1.55;
   }
-  th, td { padding: 9px 11px; border-bottom: 1px solid #e4e4e4; text-align: left; vertical-align: top; }
-  th { background: #f2f2f2; font-weight: 700; }
+  th, td { padding: 9px 11px; border-bottom: 1px solid var(--row); text-align: left; vertical-align: top; }
+  th { background: var(--th-bg); font-weight: 700; }
   tr:last-child td { border-bottom: 0; }
   /* First column stays visible while scrolling sideways. */
   .table-wrap.is-scrollable th:first-child,
   .table-wrap.is-scrollable td:first-child {
-    position: sticky; left: 0; z-index: 1; background: #fff;
-    box-shadow: 1px 0 0 #e4e4e4;
+    position: sticky; left: 0; z-index: 1; background: var(--card);
+    box-shadow: 1px 0 0 var(--row);
   }
-  .table-wrap.is-scrollable th:first-child { background: #f2f2f2; z-index: 2; }
+  .table-wrap.is-scrollable th:first-child { background: var(--th-bg); z-index: 2; }
   .table-overlay {
     position: fixed; inset: 0; z-index: 60; display: grid;
     place-items: center; padding: 12px;
@@ -97,14 +125,14 @@
   }
   .table-overlay[hidden] { display: none; }
   .table-dialog {
-    background: #fff; color: #111; border-radius: 14px;
+    background: var(--card); color: var(--ink); border-radius: 14px;
     width: min(1120px, 96vw); max-height: 92dvh;
     display: flex; flex-direction: column; overflow: hidden;
     box-shadow: 0 8px 34px rgba(0,0,0,.3);
   }
   .table-dialog-head {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e3e3e3;
+    gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border-soft);
     font-weight: 700; font-size: 15px;
   }
   .table-dialog-body {
@@ -130,9 +158,11 @@
   .pdf-capture .table-tools { display: none; }
   @media print { .table-tools, .table-overlay { display: none; } }
   figure { margin: 18px 0; text-align: center; }
-  figure svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; color: #111; background: #fff; }
+  figure svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; color: var(--ink); background: #fff; }
+  /* Figures are drawn black-on-white; invert in dark theme. */
+  html[data-theme="dark"] figure svg { filter: invert(1); }
   figure svg > rect:first-child { fill: #fff; stroke: #ddd; }
-  figcaption { margin-top: 7px; color: #444; font-size: 14.5px; line-height: 1.55; }
+  figcaption { margin-top: 7px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
   .eq-display {
     overflow-x: auto; overflow-y: hidden; padding: 6px 2px; margin: 4px 0 10px;
     scrollbar-width: thin; -webkit-overflow-scrolling: touch;
@@ -141,17 +171,17 @@
   .katex { font-size: 1.08em; }
   .katex-display > .katex { white-space: nowrap; }
   .source {
-    margin-top: 20px; padding-top: 13px; border-top: 1px solid #e3e3e3;
-    color: #444; font-size: 14.5px; line-height: 1.6;
+    margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--border-soft);
+    color: var(--muted); font-size: 14.5px; line-height: 1.6;
   }
-  .status { color: #333; }
+  .status { color: var(--muted); }
   /* Pagination in normal document flow at the end of the
      content (Tamim, 2026-12-14): NOT fixed/sticky at the
      bottom, so it never eats screen space — scroll to the
      end of the page to reach Previous/Next/number buttons. */
   .pager {
     position: static;
-    margin-top: 20px; padding-top: 14px; border-top: 1px solid #e3e3e3;
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border-soft);
     display: flex; flex-wrap: wrap; align-items: center;
     justify-content: center; gap: 6px;
   }
@@ -164,16 +194,16 @@
     font-weight: 600; text-align: center;
   }
   .pager .num.current {
-    background: #111; color: #fff; border-color: #111;
+    background: var(--current-bg); color: var(--current-ink); border-color: var(--current-bg);
   }
   .pager button:disabled { opacity: .35; cursor: default; }
-  .pager .dots { color: #888; padding: 0 2px; }
+  .pager .dots { color: var(--hint); padding: 0 2px; }
   .page-ind {
-    width: 100%; text-align: center; color: #666;
+    width: 100%; text-align: center; color: var(--faint);
     font-size: 13.5px; margin-bottom: 2px;
   }
   @media print { .pager { display: none; } }
-  .error { border-color: #111; }
+  .error { border-color: var(--ink); }
   @media (max-width: 480px) {
     body { font-size: 16.5px; }
     .shell { padding: 10px 8px 28px; }
@@ -183,7 +213,9 @@
     button { padding: 6px 10px; font-size: 13.5px; }
   }
   @media print {
-    html, body { background: #fff; }
+    html, body { background: #fff; color: #111; }
+    .reply { background: #fff; color: #111; }
+    figure svg { filter: none !important; }
     .shell { max-width: none; padding: 0; }
     .topbar { display: none; }
     .reply { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
@@ -195,6 +227,7 @@
 <main class="shell">
   <div class="topbar">
     <div class="actions">
+      <button id="themeBtn" type="button" aria-label="Change theme">Dark</button>
       <button id="copyBtn" type="button">Copy</button>
       <button id="printBtn" type="button">PDF</button>
     </div>
@@ -235,10 +268,40 @@
     try {
       Telegram.WebApp.ready();
       Telegram.WebApp.expand();
-      if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor("#f4f4f4");
-      if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor("#f4f4f4");
+      applyTelegramChrome(currentTheme());
     } catch (e) {}
   }
+
+
+  // Theme toggle beside Copy (Tamim, 2026-12-14): Light/Dark;
+  // the last selected theme is saved and restored next time.
+  function currentTheme() {
+    return document.documentElement.dataset.theme === "dark"
+      ? "dark" : "light";
+  }
+  function applyTelegramChrome(theme) {
+    if (window.Telegram && Telegram.WebApp) {
+      var c = theme === "dark" ? "#121212" : "#f4f4f4";
+      try {
+        if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor(c);
+        if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor(c);
+      } catch (e) {}
+    }
+  }
+  var themeBtn = document.getElementById("themeBtn");
+  function syncThemeBtn() {
+    var dark = currentTheme() === "dark";
+    themeBtn.textContent = dark ? "Light" : "Dark";
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+  }
+  themeBtn.addEventListener("click", function () {
+    var next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("quantview-theme", next); } catch (e) {}
+    syncThemeBtn();
+    applyTelegramChrome(next);
+  });
+  syncThemeBtn();
 
   function b64urlToBytes(s) {
     s = s.replace(/-/g, "+").replace(/_/g, "/");
