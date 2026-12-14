@@ -257,10 +257,46 @@
     0%, 70%, 100% { opacity: .25; transform: translateY(0); }
     35% { opacity: 1; transform: translateY(-3px); }
   }
-  .fu-fab {
+  /* Dock (Tamim, 2026-12-15): floating AI icon with a small
+     crop/box icon beside it, fixed bottom-centre. Panel open
+     hides the crop icon; clicking outside the panel minimises
+     back to the two floating icons. */
+  .fu-dock {
     position: fixed; left: 50%; z-index: 55;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
+    display: flex; align-items: flex-end; gap: 10px;
+  }
+  .fu-dock[hidden] { display: none; }
+  .fu-crop-btn, .fu-translate-btn {
+    width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%;
+    background: var(--card); color: var(--ink);
+    border: 1.5px solid var(--ink); padding: 0;
+    display: grid; place-items: center;
+    box-shadow: 0 6px 24px rgba(0,0,0,.22);
+    transition: opacity .25s ease, transform .35s ease,
+                width .35s ease, margin .35s ease;
+  }
+  .fu-crop-btn svg, .fu-translate-btn svg {
+    width: 22px; height: 22px; display: block;
+  }
+  /* Translator icon (Tamim, 2026-12-15): only appears while
+     text is selected in Quant View. */
+  .fu-translate-btn {
+    opacity: 0; pointer-events: none; transform: scale(.4);
+    width: 0; margin-left: -10px; border-width: 0;
+  }
+  .fu-translate-btn.show {
+    opacity: 1; pointer-events: auto; transform: scale(1);
+    width: 44px; margin-left: 0; border-width: 1.5px;
+  }
+  .fu-dock.panel-open .fu-crop-btn,
+  .fu-dock.panel-open .fu-translate-btn {
+    opacity: 0; pointer-events: none; transform: scale(.4);
+    width: 0; margin-left: -10px; border-width: 0;
+  }
+  .fu-fab {
+    position: relative; flex: 0 0 auto;
     width: 58px; height: 58px; border-radius: 29px;
     background: var(--card); color: var(--ink);
     border: 1.5px solid var(--ink);
@@ -275,6 +311,9 @@
     width: min(680px, calc(100vw - 20px));
     height: 196px; border-radius: 24px;
   }
+  .fu-fab.open.has-thumb { height: 258px; }
+  .fu-fab.open.has-quote { height: 246px; }
+  .fu-fab.open.has-thumb.has-quote { height: 316px; }
   .fu-icon {
     position: absolute; inset: 0; margin: auto;
     width: 58px; height: 58px; border: 0; border-radius: 50%;
@@ -313,8 +352,166 @@
   }
   .fu-row { display: flex; align-items: center; gap: 10px; }
   .fu-status { font-size: 13.5px; color: var(--muted); flex: 1; }
+  /* Cropped thumbnail inside the AI panel (Tamim, 2026-12-15):
+     tiny box, removable with its x. */
+  .fu-thumb {
+    display: none; align-items: center; gap: 8px;
+    align-self: flex-start; max-width: 100%;
+    background: var(--btn-bg); border: 1px solid var(--btn-border);
+    border-radius: 10px; padding: 4px 6px 4px 4px;
+  }
+  .fu-thumb.show { display: flex; }
+  .fu-thumb img {
+    height: 44px; width: auto; max-width: 120px; object-fit: cover;
+    border-radius: 7px; display: block;
+  }
+  .fu-thumb .fu-thumb-label { font-size: 12.5px; color: var(--muted); }
+  .fu-thumb .fu-thumb-x {
+    padding: 0 7px; font-size: 13px; line-height: 1.5;
+    border-radius: 999px;
+  }
+  /* Selected-text quote chip (Tamim, 2026-12-15): select text
+     in Quant View, tap the AI icon, the selection rides along
+     as a small removable quote box in the panel. */
+  .fu-quote {
+    display: none; align-items: center; gap: 8px;
+    align-self: stretch; max-width: 100%;
+    background: var(--btn-bg); border: 1px solid var(--btn-border);
+    border-left: 3px solid var(--ink);
+    border-radius: 10px; padding: 5px 6px 5px 10px;
+  }
+  .fu-quote.show { display: flex; }
+  .fu-quote-text {
+    flex: 1; min-width: 0; font-size: 13px; color: var(--muted);
+    line-height: 1.45; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .fu-quote .fu-thumb-x { flex: 0 0 auto; }
+  .fu-q .fu-q-quote {
+    border-left: 3px solid var(--ink); padding: 2px 0 2px 9px;
+    margin-bottom: 7px; color: var(--muted); font-size: 14.5px;
+    white-space: pre-wrap;
+  }
+  .fu-q img.fu-q-img {
+    display: block; max-width: 180px; max-height: 120px;
+    border-radius: 9px; margin-bottom: 7px;
+  }
+  /* Crop mode (Tamim, 2026-12-15): dim everything except the
+     selected region; drag to select, drag inside to move,
+     corner/edge handles to adjust; Cancel / Done toolbar. */
+  .crop-overlay {
+    position: fixed; inset: 0; z-index: 70;
+    touch-action: none; cursor: crosshair;
+    -webkit-user-select: none; user-select: none;
+  }
+  .crop-overlay[hidden] { display: none; }
+  .crop-rect {
+    position: absolute; border: 2px solid #fff;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.48);
+    cursor: move; touch-action: none;
+  }
+  .crop-handle {
+    position: absolute; width: 26px; height: 26px;
+    margin: -13px 0 0 -13px; touch-action: none;
+  }
+  .crop-handle::after {
+    content: ""; position: absolute; inset: 7px;
+    background: #fff; border: 1.5px solid #111; border-radius: 3px;
+  }
+  .crop-handle[data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+  .crop-handle[data-h="n"]  { left: 50%; top: 0; cursor: ns-resize; }
+  .crop-handle[data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+  .crop-handle[data-h="e"]  { left: 100%; top: 50%; cursor: ew-resize; }
+  .crop-handle[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+  .crop-handle[data-h="s"]  { left: 50%; top: 100%; cursor: ns-resize; }
+  .crop-handle[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+  .crop-handle[data-h="w"]  { left: 0; top: 50%; cursor: ew-resize; }
+  .crop-bar {
+    position: fixed; left: 50%; z-index: 71;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    display: flex; gap: 12px; align-items: center;
+  }
+  .crop-bar[hidden] { display: none; }
+  .crop-bar button {
+    width: 54px; height: 54px; border-radius: 50%; padding: 0;
+    font-size: 21px; display: grid; place-items: center;
+    background: var(--card); color: var(--ink);
+    border: 1.5px solid var(--ink);
+    box-shadow: 0 6px 24px rgba(0,0,0,.28);
+  }
+  .crop-hint {
+    position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%); z-index: 71;
+    background: rgba(0,0,0,.62); color: #fff; font-size: 13.5px;
+    padding: 5px 14px; border-radius: 999px; white-space: nowrap;
+  }
+  .crop-hint[hidden] { display: none; }
+  /* Translator bottom sheet (Tamim, 2026-12-15): rises from
+     the bottom up to half the screen, original + translation,
+     loading dots, copy button, swipe-down / backdrop close. */
+  .tr-backdrop {
+    position: fixed; inset: 0; z-index: 65;
+    background: rgba(0,0,0,.42);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s ease;
+  }
+  .tr-backdrop.open { opacity: 1; pointer-events: auto; }
+  .tr-sheet {
+    position: fixed; left: 50%; bottom: 0; z-index: 66;
+    width: min(680px, 100vw); max-height: 50dvh;
+    transform: translate(-50%, 105%);
+    transition: transform .42s cubic-bezier(.32,.9,.28,1);
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--border); border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -8px 34px rgba(0,0,0,.28);
+    display: flex; flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tr-sheet.open { transform: translate(-50%, 0); }
+  .tr-handle {
+    padding: 9px 0 3px; display: grid; place-items: center;
+    cursor: grab; touch-action: none; flex: 0 0 auto;
+  }
+  .tr-handle::after {
+    content: ""; width: 44px; height: 5px; border-radius: 99px;
+    background: var(--border);
+  }
+  .tr-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 16px 8px; font-weight: 700; font-size: 15.5px;
+    flex: 0 0 auto;
+  }
+  .tr-head svg { width: 20px; height: 20px; }
+  .tr-head .tr-close { margin-left: auto; padding: 2px 10px; }
+  .tr-body {
+    overflow-y: auto; padding: 0 16px 16px;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  .tr-label {
+    font-size: 12.5px; font-weight: 700; color: var(--hint);
+    text-transform: uppercase; letter-spacing: .04em;
+    margin: 8px 0 4px;
+  }
+  .tr-original {
+    color: var(--muted); white-space: pre-wrap;
+    overflow-wrap: anywhere; line-height: 1.65;
+  }
+  .tr-result {
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    line-height: 1.7; font-size: 17px;
+  }
+  .tr-loading { color: var(--muted); display: flex; gap: 10px;
+    align-items: center; padding: 6px 0; }
+  .tr-actions { display: flex; gap: 10px; margin-top: 14px; }
   .pdf-capture .fu-typing, .pdf-capture .fu-fail { display: none; }
-  @media print { .fu-fab, .fu-typing, .fu-fail { display: none; } }
+  @media print {
+    .fu-dock, .crop-overlay, .crop-bar, .crop-hint,
+    .tr-backdrop, .tr-sheet,
+    .fu-typing, .fu-fail { display: none; }
+  }
 
   .error { border-color: var(--ink); }
   @media (max-width: 480px) {
@@ -355,8 +552,11 @@
 </main>
 
 <!-- Floating AI follow-up (Tamim, 2026-12-15): fixed
-     bottom-centre icon morphing into the input box. -->
-<div class="fu-fab" id="fuFab" hidden>
+     bottom-centre AI icon morphing into the input box, with a
+     small crop/box icon beside it (crop-to-ask). Clicking
+     outside the open panel minimises back to the two icons. -->
+<div class="fu-dock" id="fuDock" hidden>
+<div class="fu-fab" id="fuFab">
   <button class="fu-icon" id="fuIcon" type="button"
     aria-label="Follow-up প্রশ্ন করো" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -372,6 +572,17 @@
       <button class="fu-close" id="fuClose" type="button"
         aria-label="বন্ধ করো">✕</button>
     </div>
+    <div class="fu-quote" id="fuQuote">
+      <span class="fu-quote-text" id="fuQuoteText"></span>
+      <button class="fu-thumb-x" id="fuQuoteX" type="button"
+        aria-label="Selected লেখা সরাও">✕</button>
+    </div>
+    <div class="fu-thumb" id="fuThumb">
+      <img id="fuThumbImg" alt="Crop করা অংশ">
+      <span class="fu-thumb-label">Crop করা অংশ</span>
+      <button class="fu-thumb-x" id="fuThumbX" type="button"
+        aria-label="Crop সরাও">✕</button>
+    </div>
     <textarea id="fuText" maxlength="1000"
       placeholder="এই উত্তরটা নিয়ে আর কিছু জানতে চাইলে লেখো…"></textarea>
     <div class="fu-row">
@@ -379,6 +590,64 @@
       <button id="fuSend" type="button">Send</button>
     </div>
   </div>
+</div>
+<button class="fu-crop-btn" id="fuCropBtn" type="button"
+  aria-label="Crop করে প্রশ্ন করো">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+</button>
+<button class="fu-translate-btn" id="fuTranslateBtn" type="button"
+  aria-label="Selected লেখা translate করো">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true"><path d="M4 5h9"/><path d="M8.5 3v2c0 3.5-2 6.8-4.5 8.5"/><path d="M6 8.5c1.2 2.6 3.4 4.8 6 6"/><path d="M12.5 21l4.5-10 4.5 10"/><path d="M14.2 17.5h5.6"/></svg>
+</button>
+</div>
+
+<!-- Translator bottom sheet (Tamim, 2026-12-15) -->
+<div class="tr-backdrop" id="trBackdrop"></div>
+<div class="tr-sheet" id="trSheet" role="dialog" aria-modal="true"
+  aria-label="Translation" aria-hidden="true">
+  <div class="tr-handle" id="trHandle"></div>
+  <div class="tr-head">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M4 5h9"/><path d="M8.5 3v2c0 3.5-2 6.8-4.5 8.5"/><path d="M6 8.5c1.2 2.6 3.4 4.8 6 6"/><path d="M12.5 21l4.5-10 4.5 10"/><path d="M14.2 17.5h5.6"/></svg>
+    <span id="trTitle">Translation</span>
+    <button class="tr-close" id="trClose" type="button"
+      aria-label="বন্ধ করো">✕</button>
+  </div>
+  <div class="tr-body">
+    <div class="tr-label">Original</div>
+    <div class="tr-original" id="trOriginal"></div>
+    <div class="tr-label" id="trResultLabel">Translation</div>
+    <div class="tr-result" id="trResult"></div>
+    <div class="tr-actions">
+      <button id="trCopy" type="button" hidden>Copy translation</button>
+      <button id="trRetry" type="button" hidden>আবার চেষ্টা করো</button>
+    </div>
+  </div>
+</div>
+
+<!-- Crop mode (Tamim, 2026-12-15): select any part of the
+     Quant View screen; adjustable handles; Cancel / Done. -->
+<div class="crop-overlay" id="cropOverlay" hidden>
+  <div class="crop-rect" id="cropRect">
+    <div class="crop-handle" data-h="nw"></div>
+    <div class="crop-handle" data-h="n"></div>
+    <div class="crop-handle" data-h="ne"></div>
+    <div class="crop-handle" data-h="e"></div>
+    <div class="crop-handle" data-h="se"></div>
+    <div class="crop-handle" data-h="s"></div>
+    <div class="crop-handle" data-h="sw"></div>
+    <div class="crop-handle" data-h="w"></div>
+  </div>
+</div>
+<div class="crop-hint" id="cropHint" hidden>যে অংশটা নিয়ে প্রশ্ন, সেটা select করো</div>
+<div class="crop-bar" id="cropBar" hidden>
+  <button id="cropCancel" type="button" aria-label="Cancel">✕</button>
+  <button id="cropDone" type="button" aria-label="Done">✓</button>
 </div>
 
 <div class="table-overlay" id="tableOverlay" hidden>
@@ -679,14 +948,46 @@
   // ONE config place: apiKey + projectId here AND in
   // firebase_config.json for the bot. Empty = icon stays hidden.
   var FIREBASE_CONFIG = { apiKey: "AIzaSyCvZDw3pBX8ZIRPVOTCPBIPB2l4VblI8Zo", projectId: "quantarix-ai" };
+  var fuDockEl = document.getElementById("fuDock");
   var fuFabEl = document.getElementById("fuFab");
   var fuIconEl = document.getElementById("fuIcon");
+  var fuCropBtnEl = document.getElementById("fuCropBtn");
   var fuCloseEl = document.getElementById("fuClose");
   var fuTextEl = document.getElementById("fuText");
   var fuSendEl = document.getElementById("fuSend");
   var fuStatusEl = document.getElementById("fuStatus");
   var fuThreadEl = document.getElementById("fuThread");
+  var fuThumbEl = document.getElementById("fuThumb");
+  var fuThumbImgEl = document.getElementById("fuThumbImg");
+  var fuThumbXEl = document.getElementById("fuThumbX");
+  var fuQuoteEl = document.getElementById("fuQuote");
+  var fuQuoteTextEl = document.getElementById("fuQuoteText");
+  var fuQuoteXEl = document.getElementById("fuQuoteX");
   var fuBusy = false;
+  // Cropped image waiting in the panel (base64 JPEG, no prefix).
+  var fuCropB64 = "";
+  // Selected text waiting in the panel as a quote chip.
+  var fuSelectedText = "";
+
+  function fuSyncChips() {
+    fuThumbEl.classList.toggle("show", !!fuCropB64);
+    if (fuCropB64) {
+      fuThumbImgEl.src = "data:image/jpeg;base64," + fuCropB64;
+    }
+    fuQuoteEl.classList.toggle("show", !!fuSelectedText);
+    fuQuoteTextEl.textContent = fuSelectedText.length > 220
+      ? fuSelectedText.slice(0, 220) + "…" : fuSelectedText;
+    fuFabEl.classList.toggle("has-thumb", !!fuCropB64);
+    fuFabEl.classList.toggle("has-quote", !!fuSelectedText);
+  }
+  fuThumbXEl.addEventListener("click", function () {
+    fuCropB64 = "";
+    fuSyncChips();
+  });
+  fuQuoteXEl.addEventListener("click", function () {
+    fuSelectedText = "";
+    fuSyncChips();
+  });
   var FU_POLL_MS = 2500;
   var FU_TIMEOUT_MS = 180000;
 
@@ -703,31 +1004,62 @@
     // (we need the user id so the bot knows whose question).
     var ok = !!(data && data.ctx && FIREBASE_CONFIG.apiKey &&
                 FIREBASE_CONFIG.projectId && telegramUser());
-    fuFabEl.hidden = !ok;
+    fuDockEl.hidden = !ok;
     document.body.classList.toggle("has-fu-fab", ok);
     if (!ok) closeFuPanel();
   }
-  function openFuPanel() {
+  function openFuPanel(fromIcon) {
+    // Selected text (Tamim, 2026-12-15): tapping the AI icon
+    // with text selected attaches it as a removable quote chip
+    // so the question can be about that exact selection.
+    if (fromIcon) {
+      try {
+        var sel = window.getSelection();
+        var selText = sel ? String(sel.toString() || "").trim() : "";
+        if (selText) {
+          fuSelectedText = selText.slice(0, 2000);
+          fuSyncChips();
+          sel.removeAllRanges();
+        }
+      } catch (e) {}
+    }
     fuFabEl.classList.add("open");
+    fuDockEl.classList.add("panel-open");
     fuIconEl.setAttribute("aria-expanded", "true");
+    if (typeof trSyncIcon === "function") trSyncIcon();
     setTimeout(function () { fuTextEl.focus(); }, 320);
   }
   function closeFuPanel() {
+    // Minimise back to the two floating icons (AI + crop).
     fuFabEl.classList.remove("open");
+    fuDockEl.classList.remove("panel-open");
     fuIconEl.setAttribute("aria-expanded", "false");
+    if (typeof trSyncIcon === "function") trSyncIcon();
     if (document.activeElement === fuTextEl) fuTextEl.blur();
   }
-  fuIconEl.addEventListener("click", openFuPanel);
+  fuIconEl.addEventListener("click", function () {
+    openFuPanel(true);
+  });
   fuCloseEl.addEventListener("click", closeFuPanel);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && fuFabEl.classList.contains("open")) {
       closeFuPanel();
     }
   });
+  // Click/tap anywhere outside the open AI panel minimises it
+  // back to the two floating icons (Tamim, 2026-12-15).
+  document.addEventListener("pointerdown", function (e) {
+    if (!fuFabEl.classList.contains("open")) return;
+    if (e.target.closest &&
+        e.target.closest("#fuDock,#cropOverlay,#cropBar,.table-overlay")) {
+      return;
+    }
+    closeFuPanel();
+  });
 
   function fsStr(v) { return { stringValue: String(v == null ? "" : v) }; }
-  function followupDoc(user, question) {
-    return { fields: {
+  function followupDoc(user, question, imageB64, selectedText, mode) {
+    var fields = {
       user_id: { integerValue: String(user.id) },
       username: fsStr(user.username || ""),
       question: fsStr(question),
@@ -737,7 +1069,15 @@
       chat_id: { integerValue: String(user.id) },
       created_at: { timestampValue: new Date().toISOString() },
       status: fsStr("new")
-    } };
+    };
+    // Crop-to-ask (Tamim, 2026-12-15): cropped JPEG base64,
+    // only when attached (rules validate it when present).
+    if (imageB64) fields.image_b64 = fsStr(imageB64);
+    if (selectedText) {
+      fields.selected_text = fsStr(selectedText.slice(0, 2000));
+    }
+    if (mode) fields.mode = fsStr(mode);
+    return { fields: fields };
   }
   function fsBase() {
     return "https://firestore.googleapis.com/v1/projects/" +
@@ -761,10 +1101,24 @@
     try { el.scrollIntoView({ behavior: "smooth", block: "end" }); }
     catch (e) {}
   }
-  function fuAddQuestion(q) {
+  function fuAddQuestion(q, imageB64, selectedText) {
     var div = document.createElement("div");
     div.className = "fu-q";
-    div.textContent = q;
+    if (imageB64) {
+      var img = document.createElement("img");
+      img.className = "fu-q-img";
+      img.alt = "Crop করা অংশ";
+      img.src = "data:image/jpeg;base64," + imageB64;
+      div.appendChild(img);
+    }
+    if (selectedText) {
+      var quote = document.createElement("div");
+      quote.className = "fu-q-quote";
+      quote.textContent = selectedText.length > 400
+        ? selectedText.slice(0, 400) + "…" : selectedText;
+      div.appendChild(quote);
+    }
+    div.appendChild(document.createTextNode(q));
     fuThreadEl.appendChild(div);
     fuScroll(div);
     return div;
@@ -779,7 +1133,7 @@
     fuScroll(div);
     return div;
   }
-  function fuShowFail(typingEl, q, msg) {
+  function fuShowFail(typingEl, q, msg, imageB64, selectedText) {
     var div = document.createElement("div");
     div.className = "fu-fail";
     var span = document.createElement("span");
@@ -790,7 +1144,7 @@
     btn.textContent = "আবার চেষ্টা করো";
     btn.addEventListener("click", function () {
       div.remove();
-      askFollowup(q, true);
+      askFollowup(q, true, imageB64 || "", selectedText || "");
     });
     div.appendChild(span);
     div.appendChild(btn);
@@ -841,7 +1195,7 @@
     return div;
   }
 
-  async function pollFollowup(docId, typingEl, q) {
+  async function pollFollowup(docId, typingEl, q, imageB64, selectedText) {
     var deadline = Date.now() + FU_TIMEOUT_MS;
     var url = fsBase() + "/" + encodeURIComponent(docId) +
       "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
@@ -853,11 +1207,11 @@
       if (res.status === 403 || res.status === 401) {
         // Rules with "allow get" not published yet.
         fuShowFail(typingEl, q,
-          "উত্তর পড়ার permission এখনো চালু হয়নি।");
+          "উত্তর পড়ার permission এখনো চালু হয়নি।", imageB64, selectedText);
         return;
       }
       if (res.status === 404) {
-        fuShowFail(typingEl, q, "উত্তরটা পাওয়া যায়নি।");
+        fuShowFail(typingEl, q, "উত্তরটা পাওয়া যায়নি।", imageB64, selectedText);
         return;
       }
       if (!res.ok) continue;
@@ -866,16 +1220,16 @@
       var status = fsField(fields, "status");
       if (status === "done") { fuShowAnswer(typingEl, fields); return; }
       if (status === "error") {
-        fuShowFail(typingEl, q, "উত্তর তৈরি করা যায়নি।");
+        fuShowFail(typingEl, q, "উত্তর তৈরি করা যায়নি।", imageB64, selectedText);
         return;
       }
       // status new/processing: keep the typing indicator.
     }
     fuShowFail(typingEl, q,
-      "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।");
+      "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।", imageB64, selectedText);
   }
 
-  async function askFollowup(q, isRetry) {
+  async function askFollowup(q, isRetry, imageB64, selectedText) {
     var user = telegramUser();
     if (!user) {
       fuStatusEl.textContent =
@@ -885,7 +1239,7 @@
     if (fuBusy) return;
     fuBusy = true;
     fuSendEl.disabled = true;
-    if (!isRetry) fuAddQuestion(q);
+    if (!isRetry) fuAddQuestion(q, imageB64, selectedText);
     var typingEl = fuAddTyping();
     try {
       var res = await fetch(
@@ -893,15 +1247,16 @@
           encodeURIComponent(FIREBASE_CONFIG.apiKey), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(followupDoc(user, q.slice(0, 1000)))
+          body: JSON.stringify(
+            followupDoc(user, q.slice(0, 1000), imageB64, selectedText))
         });
       if (!res.ok) throw new Error("firestore " + res.status);
       var created = await res.json();
       var docId = String(created.name || "").split("/").pop();
       if (!docId) throw new Error("no doc id");
-      await pollFollowup(docId, typingEl, q);
+      await pollFollowup(docId, typingEl, q, imageB64, selectedText);
     } catch (e) {
-      fuShowFail(typingEl, q, "প্রশ্নটা পাঠানো যায়নি।");
+      fuShowFail(typingEl, q, "প্রশ্নটা পাঠানো যায়নি।", imageB64, selectedText);
     } finally {
       fuBusy = false;
       fuSendEl.disabled = false;
@@ -910,17 +1265,405 @@
 
   async function sendFollowup() {
     var q = (fuTextEl.value || "").trim();
-    if (!q) { fuStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return; }
+    // Question is optional with a crop / selected text attached.
+    if (!q && !fuCropB64 && !fuSelectedText) {
+      fuStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return;
+    }
+    if (!q) {
+      q = fuCropB64 ? "এই crop করা অংশটা বুঝিয়ে দাও।"
+                    : "এই selected লেখাটা বুঝিয়ে দাও।";
+    }
     if (fuBusy) {
       fuStatusEl.textContent = "আগের উত্তরটা আসুক আগে…";
       return;
     }
+    var imageB64 = fuCropB64, selectedText = fuSelectedText;
     fuStatusEl.textContent = "";
     fuTextEl.value = "";
-    closeFuPanel();  // morph back into the AI icon
-    askFollowup(q, false);
+    fuCropB64 = "";
+    fuSelectedText = "";
+    fuSyncChips();
+    closeFuPanel();  // morph back into the two floating icons
+    askFollowup(q, false, imageB64, selectedText);
   }
   fuSendEl.addEventListener("click", sendFollowup);
+
+  // ===== Crop-to-ask (Tamim, 2026-12-15) =====
+  // Small box icon beside the AI icon -> crop mode over the
+  // Quant View screen: drag to select, drag inside to move,
+  // handles to adjust, Cancel (✕) / Done (✓). Done captures
+  // the region with the vendored html2canvas, compresses it to
+  // a JPEG that fits a Firestore doc, and drops it into the AI
+  // panel as a tiny removable thumbnail.
+  var cropOverlayEl = document.getElementById("cropOverlay");
+  var cropRectEl = document.getElementById("cropRect");
+  var cropBarEl = document.getElementById("cropBar");
+  var cropHintEl = document.getElementById("cropHint");
+  var cropRect = null;      // {x,y,w,h} in viewport CSS px
+  var cropDrag = null;      // active pointer drag state
+  var CROP_MIN = 36;
+  var CROP_B64_CAP = 900000;  // ~675KB JPEG, fits 1MB doc
+
+  function cropClampRect(r) {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    r.w = Math.max(CROP_MIN, Math.min(r.w, vw));
+    r.h = Math.max(CROP_MIN, Math.min(r.h, vh));
+    r.x = Math.max(0, Math.min(r.x, vw - r.w));
+    r.y = Math.max(0, Math.min(r.y, vh - r.h));
+    return r;
+  }
+  function cropPaint() {
+    if (!cropRect) return;
+    cropRectEl.style.left = cropRect.x + "px";
+    cropRectEl.style.top = cropRect.y + "px";
+    cropRectEl.style.width = cropRect.w + "px";
+    cropRectEl.style.height = cropRect.h + "px";
+  }
+  function openCrop() {
+    closeFuPanel();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    cropRect = cropClampRect({
+      x: vw * 0.12, y: vh * 0.22, w: vw * 0.76, h: vh * 0.42 });
+    cropPaint();
+    cropOverlayEl.hidden = false;
+    cropBarEl.hidden = false;
+    cropHintEl.hidden = false;
+    document.body.style.overflow = "hidden";
+    if (typeof trSyncIcon === "function") trSyncIcon();
+  }
+  function closeCrop() {
+    cropOverlayEl.hidden = true;
+    cropBarEl.hidden = true;
+    cropHintEl.hidden = true;
+    cropDrag = null;
+    document.body.style.overflow = "";
+    if (typeof trSyncIcon === "function") trSyncIcon();
+  }
+  fuCropBtnEl.addEventListener("click", openCrop);
+  document.getElementById("cropCancel")
+    .addEventListener("click", closeCrop);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !cropOverlayEl.hidden) closeCrop();
+  });
+
+  cropOverlayEl.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    var handle = e.target.closest
+      ? e.target.closest(".crop-handle") : null;
+    var inside = e.target === cropRectEl;
+    cropDrag = {
+      mode: handle ? handle.getAttribute("data-h")
+                   : (inside ? "move" : "new"),
+      startX: e.clientX, startY: e.clientY,
+      orig: Object.assign({}, cropRect)
+    };
+    if (cropDrag.mode === "new") {
+      cropRect = { x: e.clientX, y: e.clientY, w: 1, h: 1 };
+      cropDrag.orig = Object.assign({}, cropRect);
+      cropPaint();
+    }
+    try { cropOverlayEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cropOverlayEl.addEventListener("pointermove", function (e) {
+    if (!cropDrag) return;
+    e.preventDefault();
+    var dx = e.clientX - cropDrag.startX;
+    var dy = e.clientY - cropDrag.startY;
+    var o = cropDrag.orig, r = Object.assign({}, o);
+    var m = cropDrag.mode;
+    if (m === "move") { r.x = o.x + dx; r.y = o.y + dy; }
+    else if (m === "new") {
+      r.x = Math.min(cropDrag.startX, e.clientX);
+      r.y = Math.min(cropDrag.startY, e.clientY);
+      r.w = Math.abs(dx); r.h = Math.abs(dy);
+    } else {
+      if (m.indexOf("e") >= 0) r.w = o.w + dx;
+      if (m.indexOf("s") >= 0) r.h = o.h + dy;
+      if (m.indexOf("w") >= 0) { r.x = o.x + dx; r.w = o.w - dx; }
+      if (m.indexOf("n") >= 0) { r.y = o.y + dy; r.h = o.h - dy; }
+      // Keep the opposite edge anchored when hitting min size.
+      if (r.w < CROP_MIN && m.indexOf("w") >= 0) {
+        r.x = o.x + o.w - CROP_MIN;
+      }
+      if (r.h < CROP_MIN && m.indexOf("n") >= 0) {
+        r.y = o.y + o.h - CROP_MIN;
+      }
+    }
+    cropRect = cropClampRect(r);
+    cropPaint();
+  });
+  function cropEndDrag() { cropDrag = null; }
+  cropOverlayEl.addEventListener("pointerup", cropEndDrag);
+  cropOverlayEl.addEventListener("pointercancel", cropEndDrag);
+
+  function canvasToCappedJpeg(canvas) {
+    // Downscale + quality-step until the base64 fits the cap.
+    var scale = Math.min(1, 1400 / Math.max(canvas.width,
+                                             canvas.height));
+    var q = 0.85, b64 = "";
+    for (var i = 0; i < 8; i++) {
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(canvas.width * scale));
+      c.height = Math.max(1, Math.round(canvas.height * scale));
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(canvas, 0, 0, c.width, c.height);
+      b64 = c.toDataURL("image/jpeg", q).split(",")[1] || "";
+      if (b64.length <= CROP_B64_CAP) return b64;
+      if (q > 0.5) q -= 0.12; else scale *= 0.75;
+    }
+    return b64.length <= CROP_B64_CAP ? b64 : "";
+  }
+
+  async function cropDone() {
+    var r = Object.assign({}, cropRect);
+    var sx = window.scrollX || 0, sy = window.scrollY || 0;
+    closeCrop();
+    fuDockEl.style.visibility = "hidden";
+    try {
+      if (!window.html2canvas) {
+        await loadScript("vendor/pdf/html2canvas.min.js");
+      }
+      var canvas = await window.html2canvas(document.body, {
+        x: sx + r.x, y: sy + r.y,
+        width: r.w, height: r.h,
+        scale: Math.min(2, window.devicePixelRatio || 1),
+        useCORS: true, logging: false,
+        ignoreElements: function (el) {
+          return el.id === "fuDock" || el.id === "cropOverlay" ||
+                 el.id === "cropBar" || el.id === "cropHint" ||
+                 el.id === "tableOverlay";
+        }
+      });
+      var b64 = canvasToCappedJpeg(canvas);
+      if (!b64) throw new Error("crop too large");
+      fuCropB64 = b64;
+      fuSyncChips();
+      openFuPanel(false);
+      fuStatusEl.textContent =
+        "Crop যোগ হয়েছে — প্রশ্ন লিখে Send করো, বা সরাসরি Send।";
+    } catch (e) {
+      openFuPanel(false);
+      fuStatusEl.textContent = "Crop করা যায়নি, আবার চেষ্টা করো।";
+    } finally {
+      fuDockEl.style.visibility = "";
+    }
+  }
+  document.getElementById("cropDone")
+    .addEventListener("click", cropDone);
+
+  // ===== Translator (Tamim, 2026-12-15) =====
+  // Selecting text shows a translator icon beside the AI/crop
+  // icons; tapping it rises a bottom sheet (up to half the
+  // screen) with original + translation. English -> Bengali or
+  // Bengali -> English, direction auto-detected by the bot.
+  // Same Firestore queue, mode="translate" + selected_text.
+  var fuTranslateBtnEl = document.getElementById("fuTranslateBtn");
+  var trBackdropEl = document.getElementById("trBackdrop");
+  var trSheetEl = document.getElementById("trSheet");
+  var trHandleEl = document.getElementById("trHandle");
+  var trTitleEl = document.getElementById("trTitle");
+  var trOriginalEl = document.getElementById("trOriginal");
+  var trResultLabelEl = document.getElementById("trResultLabel");
+  var trResultEl = document.getElementById("trResult");
+  var trCopyEl = document.getElementById("trCopy");
+  var trRetryEl = document.getElementById("trRetry");
+  var trLastSelection = "";
+  var trCurrentText = "";
+  var trTranslation = "";
+  var trBusy = false;
+
+  function trSyncIcon() {
+    var show = !!trLastSelection && !fuDockEl.hidden &&
+      !fuFabEl.classList.contains("open") &&
+      cropOverlayEl.hidden && !trSheetEl.classList.contains("open");
+    fuTranslateBtnEl.classList.toggle("show", show);
+  }
+  document.addEventListener("selectionchange", function () {
+    try {
+      var sel = window.getSelection();
+      var text = sel ? String(sel.toString() || "").trim() : "";
+      // Ignore selections inside the panel/sheet inputs.
+      var anchor = sel && sel.anchorNode;
+      var host = anchor && (anchor.nodeType === 1
+        ? anchor : anchor.parentElement);
+      if (host && host.closest &&
+          host.closest("#fuDock,#trSheet")) text = "";
+      trLastSelection = text.slice(0, 2000);
+    } catch (e) { trLastSelection = ""; }
+    trSyncIcon();
+  });
+  // Keep the selection alive through the tap on the icon.
+  fuTranslateBtnEl.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+  });
+  fuTranslateBtnEl.addEventListener("click", function () {
+    if (trLastSelection) openTranslator(trLastSelection);
+  });
+
+  function trIsBengali(text) {
+    // Dominant script wins (Tamim, 2026-12-15): mostly
+    // Bengali -> translate to English; mostly English (or
+    // mixed with English dominant) -> translate to Bengali.
+    var bn = (text.match(/[\u0980-\u09FF]/g) || []).length;
+    var en = (text.match(/[A-Za-z]/g) || []).length;
+    return bn > en;
+  }
+  function openTranslator(text) {
+    trCurrentText = text;
+    trTranslation = "";
+    closeFuPanel();
+    trOriginalEl.textContent = text;
+    var toBn = !trIsBengali(text);
+    trTitleEl.textContent = toBn
+      ? "English → বাংলা" : "বাংলা → English";
+    trResultLabelEl.textContent = toBn ? "বাংলা" : "English";
+    trCopyEl.hidden = true;
+    trRetryEl.hidden = true;
+    trBackdropEl.classList.add("open");
+    trSheetEl.classList.add("open");
+    trSheetEl.setAttribute("aria-hidden", "false");
+    trSyncIcon();
+    runTranslation();
+  }
+  function closeTranslator() {
+    trBackdropEl.classList.remove("open");
+    trSheetEl.classList.remove("open");
+    trSheetEl.setAttribute("aria-hidden", "true");
+    trSheetEl.style.transform = "";
+    trSyncIcon();
+  }
+  document.getElementById("trClose")
+    .addEventListener("click", closeTranslator);
+  trBackdropEl.addEventListener("click", closeTranslator);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" &&
+        trSheetEl.classList.contains("open")) closeTranslator();
+  });
+  // Swipe down on the handle/head to dismiss the sheet.
+  var trDragY = null;
+  trHandleEl.addEventListener("pointerdown", function (e) {
+    trDragY = e.clientY;
+    try { trHandleEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  trHandleEl.addEventListener("pointermove", function (e) {
+    if (trDragY === null) return;
+    var dy = Math.max(0, e.clientY - trDragY);
+    trSheetEl.style.transform =
+      "translate(-50%, " + dy + "px)";
+  });
+  function trDragEnd(e) {
+    if (trDragY === null) return;
+    var dy = e.clientY - trDragY;
+    trDragY = null;
+    trSheetEl.style.transform = "";
+    if (dy > 70) closeTranslator();
+  }
+  trHandleEl.addEventListener("pointerup", trDragEnd);
+  trHandleEl.addEventListener("pointercancel", trDragEnd);
+
+  function trShowLoading() {
+    trResultEl.innerHTML =
+      '<span class="tr-loading"><span class="fu-dots" ' +
+      'aria-hidden="true"><i></i><i></i><i></i></span>' +
+      "<span>Translate হচ্ছে…</span></span>";
+  }
+  function trShowFail(msg) {
+    trResultEl.textContent = msg || "Translation করা যায়নি।";
+    trRetryEl.hidden = false;
+    trCopyEl.hidden = true;
+  }
+  trRetryEl.addEventListener("click", function () {
+    if (!trBusy && trCurrentText) runTranslation();
+  });
+  trCopyEl.addEventListener("click", async function () {
+    if (!trTranslation) return;
+    try {
+      await navigator.clipboard.writeText(trTranslation);
+      trCopyEl.textContent = "Copied ✓";
+    } catch (e) {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = trTranslation;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select(); document.execCommand("copy"); ta.remove();
+        trCopyEl.textContent = "Copied ✓";
+      } catch (e2) { trCopyEl.textContent = "Copy হয়নি"; }
+    }
+    setTimeout(function () {
+      trCopyEl.textContent = "Copy translation";
+    }, 1600);
+  });
+
+  async function runTranslation() {
+    var user = telegramUser();
+    if (!user) { trShowFail("Telegram থেকে খুললে translate করা যাবে।"); return; }
+    if (trBusy) return;
+    trBusy = true;
+    trRetryEl.hidden = true;
+    trShowLoading();
+    try {
+      var res = await fetch(
+        fsBase() + "?key=" +
+          encodeURIComponent(FIREBASE_CONFIG.apiKey), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(followupDoc(
+            user, "Translate this selected text.", "",
+            trCurrentText, "translate"))
+        });
+      if (!res.ok) throw new Error("firestore " + res.status);
+      var created = await res.json();
+      var docId = String(created.name || "").split("/").pop();
+      if (!docId) throw new Error("no doc id");
+      var deadline = Date.now() + FU_TIMEOUT_MS;
+      var url = fsBase() + "/" + encodeURIComponent(docId) +
+        "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
+      while (Date.now() < deadline) {
+        await new Promise(function (r) {
+          setTimeout(r, FU_POLL_MS);
+        });
+        var got;
+        try { got = await fetch(url); }
+        catch (e) { continue; }
+        if (got.status === 403 || got.status === 401) {
+          trShowFail("Translation পড়ার permission এখনো চালু হয়নি।");
+          return;
+        }
+        if (got.status === 404) {
+          trShowFail("Translationটা পাওয়া যায়নি।");
+          return;
+        }
+        if (!got.ok) continue;
+        var doc = await got.json().catch(function () { return null; });
+        var fields = (doc && doc.fields) || {};
+        var status = fsField(fields, "status");
+        if (status === "done") {
+          trTranslation = fsField(fields, "answer_text") || "";
+          if (!trTranslation) {
+            var tmp = document.createElement("div");
+            tmp.innerHTML =
+              fsField(fields, "answer_html_parts") || "";
+            trTranslation = tmp.textContent || "";
+          }
+          trResultEl.textContent = trTranslation;
+          trCopyEl.hidden = !trTranslation;
+          return;
+        }
+        if (status === "error") {
+          trShowFail("Translation করা যায়নি।");
+          return;
+        }
+      }
+      trShowFail("অনেকক্ষণ হয়ে গেছে, translation এখনো আসেনি।");
+    } catch (e) {
+      trShowFail("Translation পাঠানো যায়নি।");
+    } finally {
+      trBusy = false;
+    }
+  }
 
   function render(data) {
     payloadData = data || {};
@@ -1060,7 +1803,7 @@
     // table view) must scroll that, not change the page.
     if (!tableOverlayEl.hidden ||
         (e.target.closest &&
-         e.target.closest(".table-wrap,.eq-display,.fu-fab,textarea"))) {
+         e.target.closest(".table-wrap,.eq-display,.fu-dock,.crop-overlay,textarea"))) {
       touchX = null; return;
     }
     if (e.touches.length !== 1) { touchX = null; return; }
