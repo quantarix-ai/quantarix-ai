@@ -153,12 +153,25 @@
   .table-dialog-head .table-spacer { flex: 1; min-width: 0; }
   .table-zoom-btn { min-width: 38px; padding: 5px 9px; }
   .table-zoom-level { min-width: 58px; text-align: center; }
+  /* Centre the table on BOTH axes (Tamim, 2026-12-15):
+     screen-এর মাঝবরাবর, বড় হলে full screen. Flex + auto
+     margins, NOT grid place-items: a grid column grows to
+     the wide table's max-content and centres the wrap in
+     that oversized column, pushing it right/clipped in the
+     rotated landscape page. Auto margins absorb only the
+     free space, so a fitting table sits dead centre and a
+     bigger one fills the page and scrolls inside the wrap. */
   .table-dialog-body {
     flex: 1; overflow: auto; padding: 14px;
-    display: grid; place-items: start center;
+    display: flex;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   }
-  .table-dialog-body .table-wrap { margin: 0; max-width: 100%; }
+  .table-dialog-body .table-wrap {
+    margin: auto; flex: 0 1 auto;
+    min-width: 0; min-height: 0;
+    max-width: 100%; max-height: 100%;
+    overflow: auto;
+  }
   .table-dialog-body table {
     font-size: calc(15.5px * var(--table-zoom, 1));
   }
