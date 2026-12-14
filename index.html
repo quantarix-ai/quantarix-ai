@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quantarix AI — Equation view</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
@@ -181,7 +181,7 @@
           el.removeAttribute(attr.name);
         }
         if ((name === "fill" || name === "stroke") &&
-            !/^(none|currentColor|black|white|gr[ae]y|transparent|#[0-9a-f]{3,8})$/i.test(value.trim())) {
+            !/^(none|currentColor|black|white|gr[ae]y|transparent|#([0-9a-f])\2\2([0-9a-f]\3\3)?|#[0-9a-f]{2}([0-9a-f]{2})\4)$/i.test(value.trim())) {
           el.setAttribute(attr.name, "#111");
         }
       });
@@ -198,19 +198,19 @@
       acceptNode: function (node) {
         var parent = node.parentElement;
         if (!parent || parent.closest("code,pre,svg,.katex")) return NodeFilter.FILTER_REJECT;
-        return /\\[\[(]|\$\$/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        return /\\[\[(]|\$/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
     });
     var nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
-    var pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$/g;
+    var pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]*[\\^_{}][^$\n]*)\$/g;
     nodes.forEach(function (node) {
       var text = node.nodeValue, frag = document.createDocumentFragment(), last = 0, m;
       pattern.lastIndex = 0;
       while ((m = pattern.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        var tex = (m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3])).trim();
-        var display = m[2] === undefined;
+        var tex = (m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]))).trim();
+        var display = m[2] === undefined && m[4] === undefined;
         var span = document.createElement(display ? "div" : "span");
         if (display) span.className = "eq-display";
         try {
@@ -341,7 +341,13 @@
       await navigator.clipboard.writeText(plainText);
       btn.textContent = "Copied";
     } catch (e) {
-      btn.textContent = "Copy হয়নি";
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = plainText; ta.style.position = "fixed";
+        ta.style.opacity = "0"; document.body.appendChild(ta);
+        ta.select(); document.execCommand("copy"); ta.remove();
+        btn.textContent = "Copied";
+      } catch (e2) { btn.textContent = "Copy হয়নি"; }
     }
     setTimeout(function () { btn.textContent = "Copy"; }, 1600);
   });
