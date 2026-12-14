@@ -201,7 +201,8 @@
      a NEW PAGE opens, gallery-style: only the figure, centred
      at max size; all options in the top heading bar; NO figure
      name/caption in this view. Pinch / double-tap / heading
-     buttons zoom, drag pans while zoomed. */
+     buttons zoom, drag pans while zoomed, and a single tap
+     OUTSIDE the figure closes the page. */
   .fig-overlay {
     position: fixed; inset: 0; z-index: 65;
     background: var(--bg); color: var(--ink);
@@ -889,7 +890,8 @@
 
 <!-- Figure viewer (Tamim, 2026-12-15): tap any figure -> a
      NEW PAGE opens, gallery-style, only the figure; options in
-     the top heading bar; no figure name/caption here. -->
+     the top heading bar; no figure name/caption here; tap
+     outside the figure to close the page. -->
 <div class="fig-overlay" id="figOverlay" hidden>
   <div class="fig-dialog" role="dialog" aria-modal="true" aria-label="Figure">
     <div class="fig-head">
@@ -1316,12 +1318,40 @@
   // Tap any figure -> a NEW PAGE opens, gallery-style: only the
   // figure (no name/caption); options in the top heading bar;
   // pinch, double-tap and heading +/- zoom, drag pans while
-  // zoomed; back arrow / Escape closes.
+  // zoomed; back arrow / Escape closes, and so does a single
+  // tap OUTSIDE the figure. The outside-tap close waits out
+  // the double-tap window, so a double-tap (even outside the
+  // figure) still zooms instead of closing, and a drag/pan or
+  // pinch never counts as a tap.
   var figOverlayEl = document.getElementById("figOverlay");
   var figStageEl = document.getElementById("figStage");
   var figZoomEl = document.getElementById("figZoom");
   var figLevelEl = document.getElementById("figZoomLevel");
   var figScale = 1, figTx = 0, figTy = 0, figReturnFocus = null;
+  var figPendingClose = null;
+  function figCancelPendingClose() {
+    if (figPendingClose !== null) {
+      clearTimeout(figPendingClose);
+      figPendingClose = null;
+    }
+  }
+  // Pure tap decision: a second tap inside the double-tap
+  // window always zooms (cancelling any pending outside-tap
+  // close); a lone tap inside the figure does nothing; a lone
+  // tap outside schedules the close.
+  function figTapDecision(now, lastTap, insideFigure) {
+    if (now - lastTap < 320) return "zoom";
+    return insideFigure ? "wait" : "close-soon";
+  }
+  function figPointInFigure(x, y) {
+    var svg = figZoomEl.querySelector("svg");
+    if (!svg) return false;
+    // getBoundingClientRect includes the zoom/pan transform,
+    // so "outside" stays correct while zoomed.
+    var r = svg.getBoundingClientRect();
+    return x >= r.left && x <= r.right &&
+           y >= r.top && y <= r.bottom;
+  }
   function figApply() {
     figScale = Math.min(5, Math.max(1, figScale));
     if (figScale === 1) { figTx = 0; figTy = 0; }
@@ -1336,6 +1366,8 @@
     figStageEl.classList.toggle("zoomed", figScale > 1);
   }
   function figZoomBy(factor, cx, cy) {
+    // Any zoom interaction supersedes a pending outside-tap close.
+    figCancelPendingClose();
     var old = figScale;
     figScale = Math.min(5, Math.max(1, figScale * factor));
     if (cx !== undefined && old !== figScale) {
@@ -1353,6 +1385,8 @@
     figZoomEl.innerHTML = "";
     figZoomEl.appendChild(svg.cloneNode(true));
     figScale = 1; figTx = 0; figTy = 0;
+    figCancelPendingClose();
+    figLastTap = 0;
     figOverlayEl.hidden = false;
     document.body.style.overflow = "hidden";
     if (typeof syncScrollChrome === "function") syncScrollChrome();
@@ -1360,6 +1394,8 @@
     document.getElementById("figCloseBtn").focus();
   }
   function closeFigure() {
+    figCancelPendingClose();
+    figLastTap = 0;
     if (figOverlayEl.hidden) return;
     figOverlayEl.hidden = true;
     figZoomEl.innerHTML = "";
@@ -1391,6 +1427,7 @@
   document.getElementById("figZoomOut").addEventListener("click",
     function () { figZoomBy(1 / 1.4); });
   figLevelEl.addEventListener("click", function () {
+    figCancelPendingClose();
     figScale = 1; figTx = 0; figTy = 0; figApply();
   });
   figStageEl.addEventListener("wheel", function (e) {
@@ -1398,11 +1435,22 @@
     figZoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
   }, { passive: false });
   var figPointers = {}, figPinchDist = 0, figLastTap = 0;
+  // Tap tracking for tap-outside-to-close: a gesture only
+  // counts as a tap if it stayed single-pointer, barely moved
+  // (so a zoomed drag/pan never closes) and was short.
+  var figTapStart = null, figGestureMoved = false,
+      figGesturePinched = false;
   figStageEl.addEventListener("pointerdown", function (e) {
     figStageEl.setPointerCapture(e.pointerId);
     figPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     var pts = Object.values(figPointers);
-    if (pts.length === 2) {
+    if (pts.length === 1) {
+      figTapStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+      figGestureMoved = false;
+      figGesturePinched = false;
+    } else if (pts.length === 2) {
+      figGesturePinched = true;
+      figCancelPendingClose();
       figPinchDist = Math.hypot(pts[0].x - pts[1].x,
                                 pts[0].y - pts[1].y);
     }
@@ -1410,7 +1458,13 @@
   figStageEl.addEventListener("pointermove", function (e) {
     var prev = figPointers[e.pointerId];
     if (!prev) return;
-    var ptsBefore = Object.values(figPointers);
+    if (figTapStart &&
+        Math.hypot(e.clientX - figTapStart.x,
+                   e.clientY - figTapStart.y) > 10) {
+      figGestureMoved = true;
+      // A drag/pan supersedes a pending outside-tap close.
+      figCancelPendingClose();
+    }
     figPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     var pts = Object.values(figPointers);
     if (pts.length === 2 && figPinchDist > 0) {
@@ -1428,13 +1482,27 @@
   function figPointerEnd(e) {
     delete figPointers[e.pointerId];
     if (Object.keys(figPointers).length < 2) figPinchDist = 0;
+    if (Object.keys(figPointers).length === 0) figTapStart = null;
   }
   figStageEl.addEventListener("pointerup", function (e) {
     var wasSingle = Object.keys(figPointers).length === 1;
+    var start = figTapStart;
+    var moved = figGestureMoved, pinched = figGesturePinched;
     figPointerEnd(e);
-    if (!wasSingle) return;
+    if (!wasSingle || pinched) return;
     var now = Date.now();
-    if (now - figLastTap < 320) {
+    var isTap = start && !moved && now - start.t < 600 &&
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 10;
+    if (!isTap) {
+      // Drag/pan or long press: never closes, and does not
+      // arm a double-tap either.
+      figLastTap = 0;
+      return;
+    }
+    var decision = figTapDecision(
+      now, figLastTap, figPointInFigure(e.clientX, e.clientY));
+    if (decision === "zoom") {
+      figCancelPendingClose();
       figLastTap = 0;
       if (figScale > 1) {
         figScale = 1; figTx = 0; figTy = 0; figApply();
@@ -1443,9 +1511,31 @@
       }
     } else {
       figLastTap = now;
+      if (decision === "close-soon") {
+        // Single tap outside the figure: close, but only
+        // after the double-tap window so a second tap can
+        // still turn this into a double-tap zoom.
+        figCancelPendingClose();
+        var figCloseWhenIdle = function () {
+          // A finger still down (second tap being held) gets
+          // to finish and decide first; drag/pinch cancels
+          // this timer outright in pointermove/pointerdown.
+          if (Object.keys(figPointers).length > 0) {
+            figPendingClose = setTimeout(figCloseWhenIdle, 120);
+            return;
+          }
+          figPendingClose = null;
+          figLastTap = 0;
+          closeFigure();
+        };
+        figPendingClose = setTimeout(figCloseWhenIdle, 340);
+      }
     }
   });
-  figStageEl.addEventListener("pointercancel", figPointerEnd);
+  figStageEl.addEventListener("pointercancel", function (e) {
+    figLastTap = 0;
+    figPointerEnd(e);
+  });
 
 
   // ===== Firebase follow-up (Tamim, 2026-12-14/15) =====
