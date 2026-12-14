@@ -249,6 +249,9 @@
   }
   .eq-display .katex-display { margin: 0; padding: 4px 0; }
   .katex { font-size: 1.08em; }
+  /* KaTeX parse errors must never show as red raw LaTeX
+     (Tamim screenshot, 2026-12-15). */
+  .katex-error { color: inherit !important; }
   .katex-display > .katex { white-space: nowrap; }
   .source {
     margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--border-soft);
@@ -691,6 +694,15 @@
     font-size: 12.5px; font-weight: 700;
     margin-bottom: 6px; line-height: 1.4;
   }
+  /* PDF conversation labels (Tamim, 2026-12-15): human icon
+     + "You:" inside my bubble, AI icon + "Quantarix AI:". */
+  .fu-pdf-you-label {
+    font-size: 12.5px; font-weight: 700; color: #111;
+    margin-bottom: 4px; line-height: 1.4;
+  }
+  .fu-pdf-label svg, .fu-pdf-you-label svg {
+    width: 14px; height: 14px; vertical-align: -2px;
+  }
   .pdf-capture .fu-q {
     margin: 14px 0 10px; margin-left: 0; width: 100%;
     background: #f3f4f6; color: #111; border: 0;
@@ -720,7 +732,7 @@
       border-radius: 14px 14px 4px 14px; padding: 10px 14px;
       break-inside: avoid; }
     .fu-a { margin: 0 0 20px; width: 100%; color: #111; }
-    .fu-pdf-head, .fu-pdf-label { break-after: avoid; }
+    .fu-pdf-head, .fu-pdf-label, .fu-pdf-you-label { break-after: avoid; }
   }
 
   .error { border-color: var(--ink); }
@@ -1188,13 +1200,56 @@
     });
   }
 
+  // Bare LaTeX repair (Tamim screenshot, 2026-12-15): a formula
+  // written with NO delimiters ("\gamma_1 = \frac{\mu_3}
+  // {\mu_2^{3/2}}") never reached KaTeX and showed raw/red.
+  // Wrap bare runs here too, so even old payloads render.
+  var BARE_LATEX_CMDS = "alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|frac|dfrac|tfrac|sqrt|sum|prod|int|iint|oint|lim|infty|sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|log|ln|exp|max|min|sup|inf|det|tr|dim|ker|arg|deg|gcd|Pr|leq|geq|neq|approx|equiv|propto|sim|times|cdot|cdots|ldots|dots|pm|mp|div|cup|cap|subset|supset|subseteq|in|notin|emptyset|forall|exists|nabla|partial|to|rightarrow|leftarrow|Rightarrow|Leftarrow|Leftrightarrow|mapsto|implies|left|right|big|Big|bigg|Bigg|langle|rangle|lfloor|rfloor|lceil|rceil|vert|Vert|mid|parallel|perp|angle|triangle|bar|hat|vec|dot|ddot|tilde|overline|underline|overbrace|underbrace|binom|choose|text|mathrm|mathbf|mathit|mathbb|mathcal|mathfrak|operatorname|displaystyle|quad|qquad|begin|end|bmod|pmod|mod|prime|circ|simeq|cong|asymp|ll|gg|prec|succ|models|vdash|bot|top|aleph|hbar|ell|Re|Im|wp";
+  function repairTex(tex) {
+    tex = String(tex || "").trim();
+    if (tex.indexOf("\\begin") < 0) tex = tex.replace(/\\\\(?=[A-Za-z])/g, "\\");
+    var out = "", depth = 0;
+    for (var i = 0; i < tex.length; i++) {
+      var ch = tex[i];
+      if (ch === "{") { depth++; out += ch; }
+      else if (ch === "}") { if (depth > 0) { depth--; out += ch; } }
+      else out += ch;
+    }
+    while (depth-- > 0) out += "}";
+    return out.trim();
+  }
+  function wrapBareLatex(text) {
+    if (!text || text.indexOf("\\") < 0) return text;
+    var token = "(?:\\\\(?:" + BARE_LATEX_CMDS + ")(?![A-Za-z])|\\{[^{}]*\\}|[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+)|[=+\\-*/<>()\\[\\]{}|!':&]|\\d+(?:\\.\\d+)?|[A-Za-z](?![A-Za-z])|\\s+(?=[=+\\-*/<>\\\\])|\\s+(?=[A-Za-z](?![A-Za-z])\\s*(?:[=+\\-*/<>_^]|$)))";
+    var runRe = new RegExp(
+      "(?:[A-Za-z0-9]+(?:[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+))?\\s*(?:=|\\+|-|\\*|\\/|<>|<|>)\\s*)?" +
+      "\\\\(?:" + BARE_LATEX_CMDS + ")(?![A-Za-z])(?:" + token + ")*", "g");
+    // Protect already-delimited maths; wrap only the rest.
+    return text.split(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$)/g)
+      .map(function (part, idx) {
+        if (idx % 2) return part;
+        var seg = part.indexOf("\\begin") < 0
+          ? part.replace(/\\\\(?=[A-Za-z])/g, "\\") : part;
+        return seg.replace(runRe, function (run, offset, whole) {
+          run = run.replace(/[\s,.;:]+$/, "").replace(/[=+\-*/<>]+$/, "");
+          if (!run) return run;
+          var before = whole.slice(0, offset).trim();
+          var after = whole.slice(offset + run.length).trim();
+          var display = !before && (after === "" || after === "." ||
+            after === "।" || after === ":" || after === ";");
+          var tex = repairTex(run);
+          return display ? "\\[" + tex + "\\]" : "\\(" + tex + "\\)";
+        });
+      }).join("");
+  }
+
   function renderMath(root) {
     if (!window.katex) return;
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         var parent = node.parentElement;
         if (!parent || parent.closest("code,pre,svg,.katex")) return NodeFilter.FILTER_REJECT;
-        return /\\[\[(]|\$/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        return /\\[A-Za-z(\[]|\$/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
     });
     var nodes = [];
@@ -1213,7 +1268,7 @@
         !/\b(and|or|the|to|for|with|from|taka|tk|usd|price)\b/i.test(tex);
     }
     nodes.forEach(function (node) {
-      var text = node.nodeValue, frag = document.createDocumentFragment(), last = 0, m;
+      var text = wrapBareLatex(node.nodeValue), frag = document.createDocumentFragment(), last = 0, m;
       pattern.lastIndex = 0;
       while ((m = pattern.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
@@ -1227,9 +1282,11 @@
         var span = document.createElement(display ? "div" : "span");
         if (display) span.className = "eq-display";
         try {
-          katex.render(tex, span, { displayMode: display, throwOnError: false, strict: "ignore", trust: false });
+          katex.render(repairTex(tex), span, { displayMode: display, throwOnError: true, strict: "ignore", trust: false });
         } catch (e) {
-          span.textContent = tex;
+          // Never KaTeX's red error literal: plain text in the
+          // normal ink colour as the last resort.
+          span.textContent = repairTex(tex);
         }
         frag.appendChild(span);
         last = pattern.lastIndex;
@@ -2793,15 +2850,31 @@
         return;
       }
       // Tamim 2026-12-15: my message shows as a light grey
-      // bubble (bottom-right tail corner) with no label; only
-      // "Quantarix AI" gets a small label box above the plain
+      // bubble (bottom-right tail corner) labelled with a
+      // human icon + "You:"; the AI reply gets an AI icon +
+      // "Quantarix AI:" small label box above the plain
       // full-width answer.
-      var label = null;
-      if (el.classList.contains("fu-a")) label = "Quantarix AI";
-      if (!label) return;
+      var humanIcon = '<svg viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true"><circle cx="12" cy="8" r="4"/>' +
+        '<path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>';
+      var aiIcon = '<svg viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true">' +
+        '<path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6' +
+        'L5.5 9l4.8-1.4z"/>' +
+        '<path d="M18.6 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1' +
+        '-2.1-.8 2.1-.8z"/></svg>';
       var lab = document.createElement("div");
-      lab.className = "fu-pdf-label";
-      lab.textContent = label;
+      if (el.classList.contains("fu-q")) {
+        lab.className = "fu-pdf-you-label";
+        lab.innerHTML = humanIcon + " You:";
+      } else if (el.classList.contains("fu-a")) {
+        lab.className = "fu-pdf-label";
+        lab.innerHTML = aiIcon + " Quantarix AI:";
+      } else return;
       el.insertBefore(lab, el.firstChild);
       added.push(lab);
     });
