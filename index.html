@@ -1717,6 +1717,149 @@
   // Selected text waiting in the panel as a quote chip.
   var fuSelectedText = "";
 
+  // Thread persistence (Tamim, 2026-12-15): leaving Quant View
+  // used to lose the whole AI conversation — it lived only in
+  // page memory. Now every exchange is saved per user+context
+  // in localStorage and restored on reopen of the same answer;
+  // a question still pending when the page closed resumes
+  // polling its Firestore doc (doc id saved too), so an answer
+  // that arrived while away appears on return. Caps keep
+  // localStorage healthy: 30 exchanges, ~1.4MB per thread,
+  // crop images only when small, 30-day expiry, max 20 saved
+  // contexts (oldest pruned). Key includes the Telegram user
+  // id, so another account on the same phone never sees it.
+  var fuEntries = [];
+  var fuThreadKey = "";
+  var fuRestoredCtx = "";
+  var FU_STORE_PREFIX = "quantview-thread-v1:";
+  var FU_STORE_MAX_ENTRIES = 30;
+  var FU_STORE_MAX_CHARS = 1400000;
+  var FU_STORE_CROP_CAP = 120000;
+  var FU_STORE_TTL_MS = 30 * 24 * 3600 * 1000;
+
+  function fuStoreKey() {
+    var user = telegramUser();
+    if (!user || !payloadData.ctx) return "";
+    return FU_STORE_PREFIX + user.id + ":" + payloadData.ctx;
+  }
+  function fuPruneStore(keepKey) {
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(FU_STORE_PREFIX) === 0) keys.push(k);
+      }
+      var now = Date.now(), alive = [];
+      keys.forEach(function (k) {
+        var ts = 0;
+        try {
+          ts = (JSON.parse(localStorage.getItem(k) || "{}")
+                .saved_at) || 0;
+        } catch (e) {}
+        if (k !== keepKey && now - ts > FU_STORE_TTL_MS) {
+          localStorage.removeItem(k);
+        } else alive.push([ts, k]);
+      });
+      alive.sort(function (a, b) { return a[0] - b[0]; });
+      while (alive.length > 20) {
+        var drop = alive.shift();
+        if (drop[1] === keepKey) continue;
+        localStorage.removeItem(drop[1]);
+      }
+    } catch (e) {}
+  }
+  function fuSaveThread() {
+    if (!fuThreadKey) fuThreadKey = fuStoreKey();
+    if (!fuThreadKey) return;
+    try {
+      var entries = fuEntries.slice(-FU_STORE_MAX_ENTRIES)
+        .map(function (e) {
+          var c = Object.assign({}, e);
+          if (c.crop && c.crop.length > FU_STORE_CROP_CAP) {
+            c.crop = "";  // too big to keep; question/answer stay
+          }
+          return c;
+        });
+      var blob = JSON.stringify(
+        { saved_at: Date.now(), entries: entries });
+      while (blob.length > FU_STORE_MAX_CHARS &&
+             entries.length > 1) {
+        entries.shift();  // oldest exchange goes first
+        blob = JSON.stringify(
+          { saved_at: Date.now(), entries: entries });
+      }
+      localStorage.setItem(fuThreadKey, blob);
+      fuPruneStore(fuThreadKey);
+    } catch (e) {
+      // Quota full: drop other saved threads, retry once.
+      try {
+        fuPruneStore(fuThreadKey);
+        localStorage.setItem(fuThreadKey, JSON.stringify(
+          { saved_at: Date.now(),
+            entries: fuEntries.slice(-5) }));
+      } catch (e2) {}
+    }
+  }
+  function fuLoadThread() {
+    fuThreadKey = fuStoreKey();
+    if (!fuThreadKey) return [];
+    try {
+      var raw = localStorage.getItem(fuThreadKey);
+      if (!raw) return [];
+      var data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.entries) ||
+          Date.now() - (data.saved_at || 0) > FU_STORE_TTL_MS) {
+        localStorage.removeItem(fuThreadKey);
+        return [];
+      }
+      return data.entries.filter(function (e) {
+        return e && typeof e.q === "string" && e.q;
+      }).slice(-FU_STORE_MAX_ENTRIES);
+    } catch (e) { return []; }
+  }
+  function fuRestoreThread() {
+    if (!payloadData.ctx || fuRestoredCtx === payloadData.ctx) {
+      return;
+    }
+    fuRestoredCtx = payloadData.ctx;
+    fuEntries = fuLoadThread();
+    if (!fuEntries.length) return;
+    fuEntries.forEach(function (entry) {
+      fuAddQuestion(entry.q, entry.crop || "",
+                    entry.selected || "", true);
+      if (entry.status === "done" &&
+          (entry.answer_html || entry.answer_text)) {
+        fuShowAnswer(null, {
+          answer_html_parts: { stringValue: entry.answer_html || "" },
+          answer_text: { stringValue: entry.answer_text || "" },
+          answer_source: { stringValue: entry.answer_source || "" }
+        }, true);
+      } else if (entry.doc_id &&
+                 Date.now() - (entry.ts || 0) < 24 * 3600 * 1000) {
+        // Asked before leaving, answer may have arrived while
+        // away (or still be coming): resume polling that doc.
+        entry.status = "pending";
+        var typingEl = fuAddTyping(true);
+        pollFollowup(entry.doc_id, typingEl, entry.q,
+                     entry.crop || "", entry.selected || "",
+                     entry).then(function () { fuSaveThread(); });
+      } else {
+        entry.status = "error";
+        fuShowFail(null, entry.q,
+          entry.error_msg || "উত্তরটা আনা যায়নি।",
+          entry.crop || "", entry.selected || "", entry, true);
+      }
+    });
+    jumpState.ai = -1;
+    jumpState.mine = -1;
+    syncScrollChrome();
+  }
+  // Save on the way out too (answer may land just before exit).
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") fuSaveThread();
+  });
+  window.addEventListener("pagehide", fuSaveThread);
+
   function fuSyncChips() {
     fuThumbEl.classList.toggle("show", !!fuCropB64);
     if (fuCropB64) {
@@ -1754,6 +1897,7 @@
                 FIREBASE_CONFIG.projectId && telegramUser());
     fuFollowupOk = ok;
     if (!ok) closeFuPanel();
+    if (ok) fuRestoreThread();
     syncScrollChrome();
   }
   function openFuPanel(fromIcon) {
@@ -2010,7 +2154,7 @@
     try { el.scrollIntoView({ behavior: "smooth", block: "end" }); }
     catch (e) {}
   }
-  function fuAddQuestion(q, imageB64, selectedText) {
+  function fuAddQuestion(q, imageB64, selectedText, noScroll) {
     var div = document.createElement("div");
     div.className = "fu-q";
     if (imageB64) {
@@ -2031,20 +2175,20 @@
     fuThreadEl.appendChild(div);
     jumpState.mine = -1;
     syncScrollChrome();
-    fuScroll(div);
+    if (!noScroll) fuScroll(div);
     return div;
   }
-  function fuAddTyping() {
+  function fuAddTyping(noScroll) {
     var div = document.createElement("div");
     div.className = "fu-typing";
     div.setAttribute("role", "status");
     div.innerHTML = '<span class="fu-dots" aria-hidden="true">' +
       "<i></i><i></i><i></i></span><span>Thinking…</span>";
     fuThreadEl.appendChild(div);
-    fuScroll(div);
+    if (!noScroll) fuScroll(div);
     return div;
   }
-  function fuShowFail(typingEl, q, msg, imageB64, selectedText) {
+  function fuShowFail(typingEl, q, msg, imageB64, selectedText, entry, noScroll) {
     var div = document.createElement("div");
     div.className = "fu-fail";
     var span = document.createElement("span");
@@ -2055,7 +2199,8 @@
     btn.textContent = "আবার চেষ্টা করো";
     btn.addEventListener("click", function () {
       div.remove();
-      askFollowup(q, true, imageB64 || "", selectedText || "");
+      askFollowup(q, true, imageB64 || "", selectedText || "",
+                  entry || null);
     });
     div.appendChild(span);
     div.appendChild(btn);
@@ -2064,9 +2209,14 @@
     } else {
       fuThreadEl.appendChild(div);
     }
-    fuScroll(div);
+    if (entry) {
+      entry.status = "error";
+      entry.error_msg = msg || "";
+      fuSaveThread();
+    }
+    if (!noScroll) fuScroll(div);
   }
-  function fuShowAnswer(typingEl, fields) {
+  function fuShowAnswer(typingEl, fields, noScroll) {
     var div = document.createElement("div");
     div.className = "fu-a content";
     var body = document.createElement("div");
@@ -2105,11 +2255,11 @@
     }, 350);
     jumpState.ai = -1;
     syncScrollChrome();
-    fuScroll(div);
+    if (!noScroll) fuScroll(div);
     return div;
   }
 
-  async function pollFollowup(docId, typingEl, q, imageB64, selectedText) {
+  async function pollFollowup(docId, typingEl, q, imageB64, selectedText, entry) {
     var deadline = Date.now() + FU_TIMEOUT_MS;
     var url = fsBase() + "/" + encodeURIComponent(docId) +
       "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
@@ -2121,33 +2271,47 @@
       if (res.status === 403 || res.status === 401) {
         // Rules with "allow get" not published yet.
         fuShowFail(typingEl, q,
-          "উত্তর পড়ার permission এখনো চালু হয়নি।", imageB64, selectedText);
+          "উত্তর পড়ার permission এখনো চালু হয়নি।", imageB64, selectedText, entry);
         return;
       }
       if (res.status === 404) {
-        fuShowFail(typingEl, q, "উত্তরটা পাওয়া যায়নি।", imageB64, selectedText);
+        fuShowFail(typingEl, q, "উত্তরটা পাওয়া যায়নি।", imageB64, selectedText, entry);
         return;
       }
       if (!res.ok) continue;
       var doc = await res.json().catch(function () { return null; });
       var fields = (doc && doc.fields) || {};
       var status = fsField(fields, "status");
-      if (status === "done") { fuShowAnswer(typingEl, fields); return; }
+      if (status === "done") {
+        if (entry) {
+          entry.status = "done";
+          entry.answer_html =
+            fsField(fields, "answer_html_parts") ||
+            fsField(fields, "answer_html") || "";
+          entry.answer_text = fsField(fields, "answer_text") || "";
+          entry.answer_source =
+            fsField(fields, "answer_source") || "";
+          entry.error_msg = "";
+          fuSaveThread();
+        }
+        fuShowAnswer(typingEl, fields);
+        return;
+      }
       if (status === "error") {
         var reason = fsField(fields, "error_reason");
         fuShowFail(typingEl, q,
           reason === "rate_limited"
             ? "একটু বেশি প্রশ্ন হয়ে গেছে — কিছুক্ষণ পর আবার চেষ্টা করো।"
-            : "উত্তর তৈরি করা যায়নি।", imageB64, selectedText);
+            : "উত্তর তৈরি করা যায়নি।", imageB64, selectedText, entry);
         return;
       }
       // status new/processing: keep the typing indicator.
     }
     fuShowFail(typingEl, q,
-      "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।", imageB64, selectedText);
+      "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।", imageB64, selectedText, entry);
   }
 
-  async function askFollowup(q, isRetry, imageB64, selectedText) {
+  async function askFollowup(q, isRetry, imageB64, selectedText, entry) {
     var user = telegramUser();
     if (!user) {
       fuStatusEl.textContent =
@@ -2157,6 +2321,20 @@
     if (fuBusy) return;
     fuBusy = true;
     fuSendEl.disabled = true;
+    if (!entry) {
+      entry = { q: q, crop: imageB64 || "",
+                selected: selectedText || "", status: "pending",
+                doc_id: "", ts: Date.now(), answer_html: "",
+                answer_text: "", answer_source: "",
+                error_msg: "" };
+      fuEntries.push(entry);
+    } else {
+      entry.status = "pending";
+      entry.ts = Date.now();
+      entry.error_msg = "";
+      if (fuEntries.indexOf(entry) < 0) fuEntries.push(entry);
+    }
+    fuSaveThread();
     if (!isRetry) fuAddQuestion(q, imageB64, selectedText);
     var typingEl = fuAddTyping();
     try {
@@ -2172,9 +2350,12 @@
       var created = await res.json();
       var docId = String(created.name || "").split("/").pop();
       if (!docId) throw new Error("no doc id");
-      await pollFollowup(docId, typingEl, q, imageB64, selectedText);
+      entry.doc_id = docId;
+      fuSaveThread();
+      await pollFollowup(docId, typingEl, q, imageB64,
+                         selectedText, entry);
     } catch (e) {
-      fuShowFail(typingEl, q, "প্রশ্নটা পাঠানো যায়নি।", imageB64, selectedText);
+      fuShowFail(typingEl, q, "প্রশ্নটা পাঠানো যায়নি।", imageB64, selectedText, entry);
     } finally {
       fuBusy = false;
       fuSendEl.disabled = false;
