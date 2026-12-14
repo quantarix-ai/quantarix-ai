@@ -683,15 +683,15 @@
     margin: 16px 0 4px; color: #111;
   }
   .fu-pdf-label {
-    font-size: 12.5px; font-weight: 700; color: #666666;
-    letter-spacing: .04em; text-transform: uppercase;
-    margin-bottom: 5px; line-height: 1.4;
+    display: inline-block; background: #e5e7eb; color: #111;
+    border-radius: 10px 10px 10px 4px; padding: 3px 10px;
+    font-size: 12.5px; font-weight: 700;
+    margin-bottom: 6px; line-height: 1.4;
   }
   .pdf-capture .fu-q {
-    margin: 16px 0 10px; margin-left: 0; width: 100%;
-    background: #f2f2f2; color: #111;
-    border-left: 4px solid #111;
-    border-radius: 0 10px 10px 0; padding: 12px 14px;
+    margin: 14px 0 10px; margin-left: 0; width: 100%;
+    background: #f3f4f6; color: #111; border: 0;
+    border-radius: 14px 14px 4px 14px; padding: 10px 14px;
   }
   .pdf-capture .fu-a {
     margin: 0 0 20px; margin-left: 0; margin-right: 0;
@@ -712,10 +712,9 @@
     .fu-typing, .fu-fail { display: none; }
     .fu-thread { margin-top: 28px; border-top: 2px solid #ddd;
       padding-top: 4px; width: 100%; }
-    .fu-q { margin: 16px 0 10px; margin-left: 0; width: 100%;
-      background: #f2f2f2; color: #111;
-      border-left: 4px solid #111;
-      border-radius: 0 10px 10px 0; padding: 12px 14px;
+    .fu-q { margin: 14px 0 10px; margin-left: 0; width: 100%;
+      background: #f3f4f6; color: #111; border: 0;
+      border-radius: 14px 14px 4px 14px; padding: 10px 14px;
       break-inside: avoid; }
     .fu-a { margin: 0 0 20px; width: 100%; color: #111; }
     .fu-pdf-head, .fu-pdf-label { break-after: avoid; }
@@ -2643,9 +2642,12 @@
         hidden.push(el);
         return;
       }
+      // Tamim 2026-12-15: my message shows as a light grey
+      // bubble (bottom-right tail corner) with no label; only
+      // "Quantarix AI" gets a small label box above the plain
+      // full-width answer.
       var label = null;
-      if (el.classList.contains("fu-q")) label = "তুমি";
-      else if (el.classList.contains("fu-a")) label = "Quantarix AI";
+      if (el.classList.contains("fu-a")) label = "Quantarix AI";
       if (!label) return;
       var lab = document.createElement("div");
       lab.className = "fu-pdf-label";
