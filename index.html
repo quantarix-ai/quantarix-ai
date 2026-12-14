@@ -720,6 +720,16 @@
   }
   .pdf-capture .fu-a-source { color: #444444;
     border-top-color: #e3e3e3; }
+  /* Source box in the PDF (Tamim, 2026-12-15): always at the
+     very end (after the conversation), pinned to the bottom
+     of the last page by a spacer in buildPdfBlob; if a page
+     break happens only for the source it starts the next
+     page at the top instead. */
+  .pdf-capture .source {
+    background: #f9fafb; border: 1px solid #d1d5db;
+    border-radius: 10px; padding: 10px 14px; margin-top: 18px;
+    color: #111; font-size: 13px; line-height: 1.55;
+  }
   .pdf-capture .fu-pdf-hide { display: none !important; }
   @media print {
     .fu-dock, .crop-overlay, .crop-bar, .crop-hint,
@@ -733,6 +743,14 @@
       break-inside: avoid; }
     .fu-a { margin: 0 0 20px; width: 100%; color: #111; }
     .fu-pdf-head, .fu-pdf-label, .fu-pdf-you-label { break-after: avoid; }
+    /* Source box at the very end of the printed PDF; never
+       split — if it does not fit it starts the next page. */
+    .source {
+      background: #f9fafb; border: 1px solid #d1d5db;
+      border-radius: 10px; padding: 10px 14px; margin-top: 18px;
+      color: #111; font-size: 13px; line-height: 1.55;
+      break-inside: avoid; page-break-inside: avoid;
+    }
   }
 
   .error { border-color: var(--ink); }
@@ -2826,9 +2844,48 @@
   // conversation at full page width. A trailing question with
   // no answer yet (typing/fail) is hidden. Returns a cleanup
   // that restores the live thread exactly.
-  function decorateThreadForPdf() {
-    if (!fuHasConversation()) return function () {};
+  function decorateThreadForPdf(forCapture) {
     var added = [], hidden = [];
+    // Source box goes last of all — after the conversation
+    // (Tamim, 2026-12-15) — and is restored afterwards.
+    var srcNext = null, srcMoved = false;
+    if (sourceEl && !sourceEl.hidden &&
+        sourceEl.parentNode === replyEl) {
+      srcNext = sourceEl.nextSibling;
+      replyEl.appendChild(sourceEl);
+      srcMoved = true;
+      if (forCapture) {
+        // Pin to the bottom of the last A4 slice: the capture
+        // is sliced every (width * 277/190) CSS px. Insert a
+        // spacer so the source bottom lands on a slice bottom;
+        // if the source alone would cross a slice boundary,
+        // align its top to the next slice instead (page break
+        // only for the source = top of the next page).
+        var sliceH = replyEl.scrollWidth * 277 / 190;
+        var srcH = sourceEl.offsetHeight + 18;
+        var totalH = replyEl.scrollHeight;
+        var preH = totalH - srcH;
+        var rem = preH % sliceH;
+        var spacerH = 0;
+        if (rem + srcH > sliceH) {
+          spacerH = sliceH - rem;
+        } else {
+          spacerH = Math.ceil(totalH / sliceH) * sliceH - totalH;
+        }
+        if (spacerH > 8) {
+          var spacer = document.createElement("div");
+          spacer.style.height = spacerH + "px";
+          replyEl.insertBefore(spacer, sourceEl);
+          added.push(spacer);
+        }
+      }
+    }
+    if (!fuHasConversation()) {
+      return function () {
+        added.forEach(function (el) { el.remove(); });
+        if (srcMoved) replyEl.insertBefore(sourceEl, srcNext);
+      };
+    }
     var head = document.createElement("div");
     head.className = "fu-pdf-head";
     head.textContent = "আলোচনা";
@@ -2883,6 +2940,7 @@
       hidden.forEach(function (el) {
         el.classList.remove("fu-pdf-hide");
       });
+      if (srcMoved) replyEl.insertBefore(sourceEl, srcNext);
     };
   }
 
@@ -2897,8 +2955,8 @@
       pagerEl.hidden = true;
     }
     var canvas;
-    var undecorate = decorateThreadForPdf();
     replyEl.classList.add("pdf-capture");
+    var undecorate = decorateThreadForPdf(true);
     try {
       canvas = await window.html2canvas(replyEl, {
         // Cap total pixels: scale 2 on a very long answer can
