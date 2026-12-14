@@ -2732,17 +2732,59 @@
   // inline/group launches use a deep link. Outside Telegram,
   // direct blob download. setStatus(msg, done) reports back.
   var pdfBusy = false;
+  // Ask the bot (via the Firestore queue, mode=pdf) to build
+  // the PDF itself — stored main content + follow-up
+  // conversation — and send it as a chat document. This is
+  // the ONLY reliable download inside Telegram's Android
+  // WebView: blob downloads silently do not save there, and
+  // navigator.share with files is usually unavailable
+  // (Tamim, 2026-12-15: PDF download stopped working once a
+  // conversation was on screen, because the page bypassed
+  // the stored PDF and fell through to the blob path while
+  // still claiming success). Resolves true only when the bot
+  // confirms the document was sent.
+  async function requestBotPdf(setStatus) {
+    var user = telegramUser();
+    if (!user || !payloadData.ctx || !FIREBASE_CONFIG.apiKey ||
+        !FIREBASE_CONFIG.projectId) return false;
+    setStatus("PDF হচ্ছে…", false);
+    var res = await fetch(
+      fsBase() + "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(followupDoc(
+          user, "PDF:" + (payloadData.pdf_id || ""), "", "", "pdf"))
+      });
+    if (!res.ok) return false;  // e.g. rules not published yet
+    var created = await res.json().catch(function () { return null; });
+    var docId = String((created && created.name) || "").split("/").pop();
+    if (!docId) return false;
+    var url = fsBase() + "/" + encodeURIComponent(docId) +
+      "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
+    var deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      await new Promise(function (r) { setTimeout(r, 2000); });
+      var got;
+      try { got = await fetch(url); } catch (e) { continue; }
+      if (!got.ok) continue;
+      var doc = await got.json().catch(function () { return null; });
+      var status = fsField((doc && doc.fields) || {}, "status");
+      if (status === "done") {
+        setStatus("PDF chat-এ পাঠানো হয়েছে ✓", true);
+        return true;
+      }
+      if (status === "error") return false;
+    }
+    return false;
+  }
   async function downloadPdf(setStatus) {
     if (pdfBusy) return;
     pdfBusy = true;
     var tg = (window.Telegram && Telegram.WebApp) || null;
     var inTelegram = !!(tg && tg.initData);
     try {
-      // With a follow-up conversation on screen, the bot's
-      // stored PDF would miss it (Tamim, 2026-12-15): build
-      // the PDF in-page instead, conversation included, and
-      // share/download that file below.
       var withConversation = fuHasConversation();
+      // No conversation: bot's stored PDF, exactly as before.
       if (!withConversation && inTelegram && payloadData.pdf_id &&
           payloadData.launch === "keyboard" && tg.sendData) {
         setStatus("PDF পাঠানো হচ্ছে…", false);
@@ -2751,29 +2793,47 @@
         setStatus("PDF chat-এ যাচ্ছে ✓", true);
         return;
       }
-      if (!withConversation && inTelegram && payloadData.pdf_id &&
-          tg.openTelegramLink) {
-        setStatus("PDF পাঠানো হচ্ছে…", false);
-        tg.openTelegramLink("https://t.me/quantarix_ai_bot?start=eqpdf_" +
-                            encodeURIComponent(payloadData.pdf_id));
-        setStatus("chat-এ Start চাপলেই PDF আসবে", true);
+      if (inTelegram) {
+        // Conversation (or no stored PDF): bot builds + sends
+        // the document; never a silent blob download here.
+        if (await requestBotPdf(setStatus)) return;
+        if (withConversation &&
+            await requestBotPdf(setStatus)) return;
+        // Fallbacks, honestly labelled, never silent. With a
+        // conversation on screen the stored-PDF deep link is
+        // NOT used: it would deliver a PDF missing the
+        // আলোচনা (Tamim, 2026-12-15).
+        if (!withConversation && payloadData.pdf_id &&
+            tg.openTelegramLink) {
+          setStatus("PDF পাঠানো হচ্ছে…", false);
+          tg.openTelegramLink(
+            "https://t.me/quantarix_ai_bot?start=eqpdf_" +
+            encodeURIComponent(payloadData.pdf_id));
+          setStatus("chat-এ Start চাপলেই PDF আসবে", true);
+          return;
+        }
+        var blob = await buildPdfBlob();
+        var name = pdfFileName();
+        var file = null;
+        try { file = new File([blob], name,
+                              { type: "application/pdf" }); }
+        catch (e) {}
+        if (file && navigator.canShare &&
+            navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: name });
+          setStatus("PDF হয়েছে ✓", true);
+          return;
+        }
+        setStatus("PDF হয়নি, আবার চাপো", true);
         return;
       }
+      // Outside Telegram (desktop browser): blob download works.
       setStatus("PDF হচ্ছে…", false);
-      var blob = await buildPdfBlob();
-      var name = pdfFileName();
-      var file = null;
-      try { file = new File([blob], name, { type: "application/pdf" }); }
-      catch (e) {}
-      if (inTelegram && file && navigator.canShare &&
-          navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: name });
-        setStatus("PDF হয়েছে ✓", true);
-        return;
-      }
-      var url = URL.createObjectURL(blob);
+      var blob2 = await buildPdfBlob();
+      var name2 = pdfFileName();
+      var url = URL.createObjectURL(blob2);
       var a = document.createElement("a");
-      a.href = url; a.download = name;
+      a.href = url; a.download = name2;
       document.body.appendChild(a);
       a.click();
       a.remove();
