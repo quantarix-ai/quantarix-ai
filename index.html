@@ -93,6 +93,8 @@
   }
   .pager[hidden] { display: none; }
   .pager .nav { padding: 7px 14px; }
+  /* >2 pages: arrow-only nav (Tamim, 2026-12-14) */
+  .pager .nav.arrow { padding: 7px 16px; font-size: 17px; line-height: 1; }
   .pager .num {
     min-width: 34px; padding: 6px 8px; border-radius: 999px;
     font-weight: 600; text-align: center;
@@ -358,10 +360,15 @@
     ind.className = "page-ind";
     ind.textContent = "Page " + (pageIndex + 1) + " / " + pages.length;
     pagerEl.appendChild(ind);
+    // Tamim (2026-12-14): exactly 2 pages -> "Previous Page" /
+    // "Next Page" text; more than 2 pages -> arrow-only
+    // (\u2190 / \u2192) beside the numbered jump buttons.
+    var arrowOnly = pages.length > 2;
     var prev = document.createElement("button");
     prev.type = "button";
-    prev.className = "nav";
-    prev.textContent = "Previous Page";
+    prev.className = "nav" + (arrowOnly ? " arrow" : "");
+    prev.textContent = arrowOnly ? "\u2190" : "Previous Page";
+    prev.setAttribute("aria-label", "Previous Page");
     prev.disabled = pageIndex === 0;
     prev.addEventListener("click", function () {
       showPage(pageIndex - 1, true);
@@ -386,8 +393,9 @@
     });
     var next = document.createElement("button");
     next.type = "button";
-    next.className = "nav";
-    next.textContent = "Next Page";
+    next.className = "nav" + (arrowOnly ? " arrow" : "");
+    next.textContent = arrowOnly ? "\u2192" : "Next Page";
+    next.setAttribute("aria-label", "Next Page");
     next.disabled = pageIndex === pages.length - 1;
     next.addEventListener("click", function () {
       showPage(pageIndex + 1, true);
