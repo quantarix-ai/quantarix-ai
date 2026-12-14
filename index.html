@@ -22,6 +22,8 @@
     --code-bg:#f0f0f0; --pre-bg:#f5f5f5; --pre-border:#e2e2e2;
     --th-bg:#f2f2f2; --shadow:rgba(0,0,0,.06);
     --current-bg:#111; --current-ink:#fff;
+    --glass-bg:rgba(255,255,255,.62); --glass-edge:rgba(255,255,255,.55);
+    --glass-shadow:0 10px 34px rgba(0,0,0,.18), 0 2px 8px rgba(0,0,0,.10);
   }
   html[data-theme="dark"] {
     --bg:#121212; --card:#1c1c1c; --ink:#f0f0f0; --muted:#c9c9c9; --faint:#a8a8a8;
@@ -30,6 +32,8 @@
     --code-bg:#2a2a2a; --pre-bg:#232323; --pre-border:#383838;
     --th-bg:#2a2a2a; --shadow:rgba(0,0,0,.4);
     --current-bg:#f0f0f0; --current-ink:#111;
+    --glass-bg:rgba(38,38,38,.58); --glass-edge:rgba(255,255,255,.14);
+    --glass-shadow:0 10px 34px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
   }
   /* PDF capture always light/printable, whatever the theme. */
   .pdf-capture {
@@ -221,7 +225,7 @@
     border-radius: 16px 16px 6px 16px; white-space: pre-wrap;
   }
   .fu-a {
-    margin-right: 4%; background: var(--card);
+    margin-right: 0; background: var(--card);
     border: 1px solid var(--border);
     border-radius: 16px 16px 16px 6px;
   }
@@ -241,7 +245,7 @@
     color: var(--muted); font-size: 13.5px;
   }
   .fu-typing, .fu-fail {
-    margin-right: 30%; color: var(--muted); font-size: 15px;
+    margin-right: 0; color: var(--muted); font-size: 15px;
     border: 1px dashed var(--border); border-radius: 16px 16px 16px 6px;
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   }
@@ -261,6 +265,16 @@
      crop/box icon beside it, fixed bottom-centre. Panel open
      hides the crop icon; clicking outside the panel minimises
      back to the two floating icons. */
+  /* Glassmorphism (Tamim, 2026-12-15): AI panel + floating
+     icons are frosted glass with soft shadow, NO black
+     border. Blur kept moderate (12px) for low-end WebView. */
+  .fu-fab, .fu-crop-btn, .fu-translate-btn {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+  }
   .fu-dock {
     position: fixed; left: 50%; z-index: 55;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -269,16 +283,15 @@
   }
   .fu-dock[hidden] { display: none; }
   .fu-crop-btn, .fu-translate-btn {
-    width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%;
-    background: var(--card); color: var(--ink);
-    border: 1.5px solid var(--ink); padding: 0;
+    width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%;
+    color: var(--ink);
+    padding: 0;
     display: grid; place-items: center;
-    box-shadow: 0 6px 24px rgba(0,0,0,.22);
     transition: opacity .25s ease, transform .35s ease,
                 width .35s ease, margin .35s ease;
   }
   .fu-crop-btn svg, .fu-translate-btn svg {
-    width: 22px; height: 22px; display: block;
+    width: 20px; height: 20px; display: block;
   }
   /* Translator icon (Tamim, 2026-12-15): only appears while
      text is selected in Quant View. */
@@ -288,7 +301,7 @@
   }
   .fu-translate-btn.show {
     opacity: 1; pointer-events: auto; transform: scale(1);
-    width: 44px; margin-left: 0; border-width: 1.5px;
+    width: 40px; margin-left: 0; border-width: 1px;
   }
   .fu-dock.panel-open .fu-crop-btn,
   .fu-dock.panel-open .fu-translate-btn {
@@ -297,31 +310,29 @@
   }
   .fu-fab {
     position: relative; flex: 0 0 auto;
-    width: 58px; height: 58px; border-radius: 29px;
-    background: var(--card); color: var(--ink);
-    border: 1.5px solid var(--ink);
-    box-shadow: 0 6px 24px rgba(0,0,0,.22);
+    width: 40px; height: 40px; border-radius: 20px;
+    color: var(--ink);
     overflow: hidden;
-    transition: width .48s cubic-bezier(.32,.9,.28,1),
-                height .48s cubic-bezier(.32,.9,.28,1),
-                border-radius .48s cubic-bezier(.32,.9,.28,1);
+    transition: width .34s cubic-bezier(.32,.9,.28,1),
+                height .34s cubic-bezier(.32,.9,.28,1),
+                border-radius .34s cubic-bezier(.32,.9,.28,1);
   }
   .fu-fab[hidden] { display: none; }
   .fu-fab.open {
     width: min(680px, calc(100vw - 20px));
-    height: 196px; border-radius: 24px;
+    height: 176px; border-radius: 24px;
   }
-  .fu-fab.open.has-thumb { height: 258px; }
-  .fu-fab.open.has-quote { height: 246px; }
-  .fu-fab.open.has-thumb.has-quote { height: 316px; }
+  .fu-fab.open.has-thumb { height: 238px; }
+  .fu-fab.open.has-quote { height: 226px; }
+  .fu-fab.open.has-thumb.has-quote { height: 296px; }
   .fu-icon {
     position: absolute; inset: 0; margin: auto;
-    width: 58px; height: 58px; border: 0; border-radius: 50%;
+    width: 40px; height: 40px; border: 0; border-radius: 50%;
     background: transparent; display: grid; place-items: center;
     padding: 0;
     transition: opacity .22s ease, transform .35s ease;
   }
-  .fu-icon svg { width: 28px; height: 28px; display: block; }
+  .fu-icon svg { width: 20px; height: 20px; display: block; }
   .fu-fab.open .fu-icon {
     opacity: 0; pointer-events: none; transform: scale(.45) rotate(40deg);
   }
@@ -330,8 +341,8 @@
     display: flex; flex-direction: column; gap: 8px;
     opacity: 0; transform: scale(.55); transform-origin: 50% 100%;
     pointer-events: none;
-    transition: opacity .3s ease .1s,
-                transform .48s cubic-bezier(.32,.9,.28,1);
+    transition: opacity .22s ease .05s,
+                transform .34s cubic-bezier(.32,.9,.28,1);
   }
   .fu-fab.open .fu-panel {
     opacity: 1; transform: scale(1); pointer-events: auto;
@@ -347,8 +358,8 @@
   .fu-panel textarea {
     flex: 1; width: 100%; min-height: 0; resize: none;
     font: inherit; font-size: 16px; color: var(--ink);
-    background: var(--btn-bg); border: 1px solid var(--btn-border);
-    border-radius: 12px; padding: 9px 11px;
+    background: var(--glass-bg); border: 1px solid var(--glass-edge);
+    border-radius: 12px; padding: 9px 11px; outline: none;
   }
   .fu-row { display: flex; align-items: center; gap: 10px; }
   .fu-status { font-size: 13.5px; color: var(--muted); flex: 1; }
@@ -568,7 +579,6 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
         aria-hidden="true"><path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6L5.5 9l4.8-1.4z"/><path d="M18.6 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/></svg>
-      <span>Follow-up প্রশ্ন করো</span>
       <button class="fu-close" id="fuClose" type="button"
         aria-label="বন্ধ করো">✕</button>
     </div>
@@ -584,7 +594,7 @@
         aria-label="Crop সরাও">✕</button>
     </div>
     <textarea id="fuText" maxlength="1000"
-      placeholder="এই উত্তরটা নিয়ে আর কিছু জানতে চাইলে লেখো…"></textarea>
+      placeholder="প্রশ্ন লেখো…"></textarea>
     <div class="fu-row">
       <span class="fu-status" id="fuStatus"></span>
       <button id="fuSend" type="button">Send</button>
@@ -870,13 +880,30 @@
     });
     var nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
-    var pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]*[\\^_{}][^$\n]*)\$/g;
+    var pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]{1,120}?)\$/g;
+    function isMath(tex) {
+      // Simple inline maths ($y = a + bx$, $x$, $0$) must render
+      // too (Tamim, 2026-12-15), but currency pairs ($5 and $10)
+      // must not: maths has no Bengali, no sentence words, and
+      // either is one token or contains an operator/command.
+      if (!tex || /[\u0980-\u09ff]/.test(tex)) return false;
+      if (/[\\^_{}]/.test(tex)) return true;
+      if (!/^[A-Za-z0-9\s=+\-*/<>.,:;|()[\]!']+$/.test(tex)) return false;
+      if (!/\s/.test(tex)) return /^[A-Za-z0-9][A-Za-z0-9.,:;|()[\]']*$/.test(tex);
+      return /[=+\-*/<>]/.test(tex) &&
+        !/\b(and|or|the|to|for|with|from|taka|tk|usd|price)\b/i.test(tex);
+    }
     nodes.forEach(function (node) {
       var text = node.nodeValue, frag = document.createDocumentFragment(), last = 0, m;
       pattern.lastIndex = 0;
       while ((m = pattern.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
         var tex = (m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]))).trim();
+        if (m[4] !== undefined && !isMath(tex)) {
+          frag.appendChild(document.createTextNode(m[0]));
+          last = pattern.lastIndex;
+          continue;
+        }
         var display = m[2] === undefined && m[4] === undefined;
         var span = document.createElement(display ? "div" : "span");
         if (display) span.className = "eq-display";
@@ -1128,7 +1155,7 @@
     div.className = "fu-typing";
     div.setAttribute("role", "status");
     div.innerHTML = '<span class="fu-dots" aria-hidden="true">' +
-      "<i></i><i></i><i></i></span><span>উত্তর তৈরি হচ্ছে…</span>";
+      "<i></i><i></i><i></i></span><span>Thinking…</span>";
     fuThreadEl.appendChild(div);
     fuScroll(div);
     return div;
@@ -1220,7 +1247,11 @@
       var status = fsField(fields, "status");
       if (status === "done") { fuShowAnswer(typingEl, fields); return; }
       if (status === "error") {
-        fuShowFail(typingEl, q, "উত্তর তৈরি করা যায়নি।", imageB64, selectedText);
+        var reason = fsField(fields, "error_reason");
+        fuShowFail(typingEl, q,
+          reason === "rate_limited"
+            ? "একটু বেশি প্রশ্ন হয়ে গেছে — কিছুক্ষণ পর আবার চেষ্টা করো।"
+            : "উত্তর তৈরি করা যায়নি।", imageB64, selectedText);
         return;
       }
       // status new/processing: keep the typing indicator.
@@ -1425,11 +1456,21 @@
       if (!window.html2canvas) {
         await loadScript("vendor/pdf/html2canvas.min.js");
       }
-      var canvas = await window.html2canvas(document.body, {
-        x: sx + r.x, y: sy + r.y,
+      // Lightweight capture (Tamim, 2026-12-15): capturing
+      // document.body at scale 2 on a long answer made a giant
+      // canvas and crashed low-end WebView ("Aw, Snap!").
+      // Capture only the reply article, at scale 1, windowed
+      // to the viewport.
+      var host = document.getElementById("reply") || document.body;
+      var hr = host.getBoundingClientRect();
+      var canvas = await window.html2canvas(host, {
+        x: Math.max(0, r.x - hr.left),
+        y: Math.max(0, sy + r.y - (hr.top + sy)),
         width: r.w, height: r.h,
-        scale: Math.min(2, window.devicePixelRatio || 1),
-        useCORS: true, logging: false,
+        windowWidth: window.innerWidth,
+        windowHeight: window.innerHeight,
+        scale: 1,
+        useCORS: true, logging: false, removeContainer: true,
         ignoreElements: function (el) {
           return el.id === "fuDock" || el.id === "cropOverlay" ||
                  el.id === "cropBar" || el.id === "cropHint" ||
@@ -1437,6 +1478,7 @@
         }
       });
       var b64 = canvasToCappedJpeg(canvas);
+      canvas.width = 0; canvas.height = 0;  // release memory
       if (!b64) throw new Error("crop too large");
       fuCropB64 = b64;
       fuSyncChips();
@@ -1914,7 +1956,12 @@
     replyEl.classList.add("pdf-capture");
     try {
       canvas = await window.html2canvas(replyEl, {
-        scale: 2, backgroundColor: "#ffffff", useCORS: true });
+        // Cap total pixels: scale 2 on a very long answer can
+        // crash low-end WebView (same class as crop crash).
+        scale: Math.max(0.6, Math.min(2,
+          9000 / Math.max(1, replyEl.scrollHeight))),
+        backgroundColor: "#ffffff", useCORS: true,
+        logging: false, removeContainer: true });
     } finally {
       replyEl.classList.remove("pdf-capture");
       if (pages.length > 1) showPage(savedPage, false);
