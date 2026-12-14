@@ -81,8 +81,28 @@
     color: #444; font-size: 14.5px; line-height: 1.6;
   }
   .status { color: #333; }
+  .pager {
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid #e3e3e3;
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: center; gap: 6px;
+  }
+  .pager[hidden] { display: none; }
+  .pager .nav { padding: 7px 14px; }
+  .pager .num {
+    min-width: 34px; padding: 6px 8px; border-radius: 999px;
+    font-weight: 600; text-align: center;
+  }
+  .pager .num.current {
+    background: #111; color: #fff; border-color: #111;
+  }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .pager .dots { color: #888; padding: 0 2px; }
+  .page-ind {
+    width: 100%; text-align: center; color: #666;
+    font-size: 13.5px; margin-bottom: 2px;
+  }
+  @media print { .pager { display: none; } }
   .error { border-color: #111; }
-  .foot { padding: 13px 4px 0; color: #666; font-size: 13.5px; text-align: center; }
   @media (max-width: 480px) {
     body { font-size: 16.5px; }
     .shell { padding: 10px 8px 28px; }
@@ -94,7 +114,7 @@
   @media print {
     html, body { background: #fff; }
     .shell { max-width: none; padding: 0; }
-    .topbar, .foot { display: none; }
+    .topbar { display: none; }
     .reply { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
     .eq-display, .table-wrap { overflow: visible; }
   }
@@ -112,8 +132,8 @@
     <h1 id="title">Quant View</h1>
     <div class="content status" id="content">উত্তরটা খুলছি…</div>
     <div class="source" id="source" hidden></div>
+    <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
   </article>
-  <div class="foot">পুরো উত্তরটা এই view-তেই দেওয়া হয়েছে</div>
 </main>
 
 <script src="vendor/katex/katex.min.js"></script>
@@ -126,6 +146,9 @@
   var replyEl = document.getElementById("reply");
   var plainText = "";
   var payloadData = {};
+  var pages = [];
+  var pageIndex = 0;
+  var pagerEl = document.getElementById("pager");
 
   if (window.Telegram && Telegram.WebApp) {
     try {
@@ -272,28 +295,135 @@
     titleEl.textContent = title;
     document.title = title + " — Quant View";
 
-    var dirty = String(data.html || "");
-    if (!dirty) throw new Error("empty answer");
-    contentEl.className = "content";
-    contentEl.innerHTML = dirty;
-    sanitizeInPlace(contentEl);
-    fixSvgLabels(contentEl);
-    wrapTables(contentEl);
+    // Pagination (Tamim, 2026-12-14): payload v2 carries parts[];
+    // one Open button, Previous Page / Next Page + numbered jump
+    // buttons inside the view. Old v1 payloads (html) still work.
+    var rawParts = (Array.isArray(data.parts) && data.parts.length)
+      ? data.parts : [data.html || ""];
+    pages = rawParts.map(function (part) {
+      var tmp = document.createElement("div");
+      tmp.innerHTML = String(part || "");
+      sanitizeInPlace(tmp);
+      fixSvgLabels(tmp);
+      return tmp.innerHTML;
+    }).filter(function (h) { return h.trim(); });
+    if (!pages.length) throw new Error("empty answer");
+    pageIndex = 0;
 
     if (data.source) {
       sourceEl.hidden = false;
       sourceEl.textContent = "Source: " + String(data.source);
     }
 
+    var allText = pages.map(function (h) {
+      var tmp = document.createElement("div");
+      tmp.innerHTML = h;
+      return tmp.innerText.trim();
+    }).join("\n\n");
+    plainText = title + "\n\n" + allText +
+      (data.source ? "\n\nSource: " + data.source : "");
+    showPage(0, false);
+  }
+
+  function pageWindow(total, cur) {
+    // Compact numbered window: all numbers when few; otherwise
+    // 1 ... cur-1 cur cur+1 ... last (null = ellipsis).
+    if (total <= 9) {
+      var all = [];
+      for (var i = 0; i < total; i++) all.push(i);
+      return all;
+    }
+    var keep = [0, total - 1, cur - 1, cur, cur + 1]
+      .filter(function (i, pos, arr) {
+        return i >= 0 && i < total && arr.indexOf(i) === pos;
+      }).sort(function (a, b) { return a - b; });
+    var out = [];
+    keep.forEach(function (i, pos) {
+      if (pos && i - keep[pos - 1] > 1) out.push(null);
+      out.push(i);
+    });
+    return out;
+  }
+
+  function renderPager() {
+    if (pages.length < 2) { pagerEl.hidden = true; return; }
+    pagerEl.hidden = false;
+    pagerEl.innerHTML = "";
+    var ind = document.createElement("div");
+    ind.className = "page-ind";
+    ind.textContent = "Page " + (pageIndex + 1) + " / " + pages.length;
+    pagerEl.appendChild(ind);
+    var prev = document.createElement("button");
+    prev.type = "button";
+    prev.className = "nav";
+    prev.textContent = "Previous Page";
+    prev.disabled = pageIndex === 0;
+    prev.addEventListener("click", function () {
+      showPage(pageIndex - 1, true);
+    });
+    pagerEl.appendChild(prev);
+    pageWindow(pages.length, pageIndex).forEach(function (i) {
+      if (i === null) {
+        var dots = document.createElement("span");
+        dots.className = "dots";
+        dots.textContent = "\u2026";
+        pagerEl.appendChild(dots);
+        return;
+      }
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "num" + (i === pageIndex ? " current" : "");
+      b.textContent = String(i + 1);
+      b.setAttribute("aria-label", "Page " + (i + 1));
+      if (i === pageIndex) b.setAttribute("aria-current", "page");
+      b.addEventListener("click", function () { showPage(i, true); });
+      pagerEl.appendChild(b);
+    });
+    var next = document.createElement("button");
+    next.type = "button";
+    next.className = "nav";
+    next.textContent = "Next Page";
+    next.disabled = pageIndex === pages.length - 1;
+    next.addEventListener("click", function () {
+      showPage(pageIndex + 1, true);
+    });
+    pagerEl.appendChild(next);
+  }
+
+  function showPage(i, scroll) {
+    if (!pages.length) return;
+    pageIndex = Math.max(0, Math.min(pages.length - 1, i));
+    contentEl.className = "content";
+    contentEl.innerHTML = pages[pageIndex];
+    wrapTables(contentEl);
     renderMath(contentEl);
     fitDisplayEquations(contentEl);
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { fitDisplayEquations(contentEl); });
+      document.fonts.ready.then(function () {
+        fitDisplayEquations(contentEl);
+      });
     }
     setTimeout(function () { fitDisplayEquations(contentEl); }, 350);
-    plainText = title + "\n\n" + contentEl.innerText.trim() +
-      (data.source ? "\n\nSource: " + data.source : "");
+    renderPager();
+    if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // Swipe left/right to change page (touch devices).
+  var touchX = null, touchY = null;
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) { touchX = null; return; }
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (touchX === null || pages.length < 2) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    var dy = e.changedTouches[0].clientY - touchY;
+    touchX = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      showPage(pageIndex + (dx < 0 ? 1 : -1), true);
+    }
+  }, { passive: true });
 
   function sample() {
     return {
@@ -372,8 +502,20 @@
   async function buildPdfBlob() {
     if (!window.html2canvas) await loadScript("vendor/pdf/html2canvas.min.js");
     if (!window.jspdf) await loadScript("vendor/pdf/jspdf.umd.min.js");
-    var canvas = await window.html2canvas(replyEl, {
-      scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    var savedPage = pageIndex, savedHtml = contentEl.innerHTML;
+    if (pages.length > 1) {
+      contentEl.innerHTML = pages.join("");
+      wrapTables(contentEl);
+      renderMath(contentEl);
+      pagerEl.hidden = true;
+    }
+    var canvas;
+    try {
+      canvas = await window.html2canvas(replyEl, {
+        scale: 2, backgroundColor: "#ffffff", useCORS: true });
+    } finally {
+      if (pages.length > 1) showPage(savedPage, false);
+    }
     var pdf = new window.jspdf.jsPDF(
       { unit: "mm", format: "a4", orientation: "portrait" });
     var pageW = 210, pageH = 297, margin = 10, imgW = pageW - margin * 2;
