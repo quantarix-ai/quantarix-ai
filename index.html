@@ -540,10 +540,59 @@
     align-items: center; padding: 6px 0; }
   .tr-actions { display: flex; gap: 10px; margin-top: 14px; }
   .pdf-capture .fu-typing, .pdf-capture .fu-fail { display: none; }
+  /* PDF conversation (Tamim, 2026-12-15): follow-up messages
+     go into the PDF after the main content, styled so it
+     clearly reads as a conversation, but text runs the full
+     page width. Light/printable whatever the theme; no
+     floating icons, panel or translator (they live outside
+     the captured article, and print hides them too). */
+  .pdf-capture { --btn-active:#eeeeee; --btn-bg:#fff;
+    --btn-border:#bbb; }
+  .pdf-capture .fu-thread {
+    margin-top: 28px; border-top: 2px solid #dddddd;
+    padding-top: 4px; width: 100%;
+  }
+  .fu-pdf-head {
+    font-size: 19px; font-weight: 700; line-height: 1.4;
+    margin: 16px 0 4px; color: #111;
+  }
+  .fu-pdf-label {
+    font-size: 12.5px; font-weight: 700; color: #666666;
+    letter-spacing: .04em; text-transform: uppercase;
+    margin-bottom: 5px; line-height: 1.4;
+  }
+  .pdf-capture .fu-q {
+    margin: 16px 0 10px; margin-left: 0; width: 100%;
+    background: #f2f2f2; color: #111;
+    border-left: 4px solid #111;
+    border-radius: 0 10px 10px 0; padding: 12px 14px;
+  }
+  .pdf-capture .fu-a {
+    margin: 0 0 20px; margin-left: 0; margin-right: 0;
+    width: 100%; background: none; border: 0; color: #111;
+  }
+  .pdf-capture .fu-q .fu-q-quote {
+    border-left-color: #999999; color: #444444;
+  }
+  .pdf-capture .fu-q img.fu-q-img {
+    max-width: 260px; max-height: 180px;
+  }
+  .pdf-capture .fu-a-source { color: #444444;
+    border-top-color: #e3e3e3; }
+  .pdf-capture .fu-pdf-hide { display: none !important; }
   @media print {
     .fu-dock, .crop-overlay, .crop-bar, .crop-hint,
     .tr-backdrop, .tr-sheet,
     .fu-typing, .fu-fail { display: none; }
+    .fu-thread { margin-top: 28px; border-top: 2px solid #ddd;
+      padding-top: 4px; width: 100%; }
+    .fu-q { margin: 16px 0 10px; margin-left: 0; width: 100%;
+      background: #f2f2f2; color: #111;
+      border-left: 4px solid #111;
+      border-radius: 0 10px 10px 0; padding: 12px 14px;
+      break-inside: avoid; }
+    .fu-a { margin: 0 0 20px; width: 100%; color: #111; }
+    .fu-pdf-head, .fu-pdf-label { break-after: avoid; }
   }
 
   .error { border-color: var(--ink); }
@@ -1971,6 +2020,59 @@
     return /\.pdf$/i.test(name) ? name : name + ".pdf";
   }
 
+  // PDF conversation (Tamim, 2026-12-15): the follow-up
+  // thread is part of the PDF, after the main content. A
+  // completed answer means there is a conversation worth
+  // including; a lone question still typing/failing is not.
+  function fuHasConversation() {
+    return !!(fuThreadEl && fuThreadEl.querySelector(".fu-a"));
+  }
+  // Temporarily dress the thread for capture: an "আলোচনা"
+  // heading plus তুমি / Quantarix AI labels so it reads as a
+  // conversation at full page width. A trailing question with
+  // no answer yet (typing/fail) is hidden. Returns a cleanup
+  // that restores the live thread exactly.
+  function decorateThreadForPdf() {
+    if (!fuHasConversation()) return function () {};
+    var added = [], hidden = [];
+    var head = document.createElement("div");
+    head.className = "fu-pdf-head";
+    head.textContent = "আলোচনা";
+    fuThreadEl.insertBefore(head, fuThreadEl.firstChild);
+    added.push(head);
+    var kids = Array.prototype.slice.call(fuThreadEl.children);
+    var lastAnswer = -1;
+    kids.forEach(function (el, i) {
+      if (el.classList && el.classList.contains("fu-a")) lastAnswer = i;
+    });
+    kids.forEach(function (el, i) {
+      if (!el.classList) return;
+      if (i > lastAnswer &&
+          (el.classList.contains("fu-q") ||
+           el.classList.contains("fu-typing") ||
+           el.classList.contains("fu-fail"))) {
+        el.classList.add("fu-pdf-hide");
+        hidden.push(el);
+        return;
+      }
+      var label = null;
+      if (el.classList.contains("fu-q")) label = "তুমি";
+      else if (el.classList.contains("fu-a")) label = "Quantarix AI";
+      if (!label) return;
+      var lab = document.createElement("div");
+      lab.className = "fu-pdf-label";
+      lab.textContent = label;
+      el.insertBefore(lab, el.firstChild);
+      added.push(lab);
+    });
+    return function () {
+      added.forEach(function (el) { el.remove(); });
+      hidden.forEach(function (el) {
+        el.classList.remove("fu-pdf-hide");
+      });
+    };
+  }
+
   async function buildPdfBlob() {
     if (!window.html2canvas) await loadScript("vendor/pdf/html2canvas.min.js");
     if (!window.jspdf) await loadScript("vendor/pdf/jspdf.umd.min.js");
@@ -1982,6 +2084,7 @@
       pagerEl.hidden = true;
     }
     var canvas;
+    var undecorate = decorateThreadForPdf();
     replyEl.classList.add("pdf-capture");
     try {
       canvas = await window.html2canvas(replyEl, {
@@ -1993,6 +2096,7 @@
         logging: false, removeContainer: true });
     } finally {
       replyEl.classList.remove("pdf-capture");
+      undecorate();
       if (pages.length > 1) showPage(savedPage, false);
     }
     var pdf = new window.jspdf.jsPDF(
@@ -2019,6 +2123,17 @@
     return pdf.output("blob");
   }
 
+  // Browser print / Save-as-PDF gets the same conversation
+  // dressing as the in-page capture.
+  var printUndecorate = null;
+  window.addEventListener("beforeprint", function () {
+    printUndecorate = decorateThreadForPdf();
+  });
+  window.addEventListener("afterprint", function () {
+    if (printUndecorate) printUndecorate();
+    printUndecorate = null;
+  });
+
   // PDF button (Tamim, 2026-12-13): one tap -> PDF on the device.
   // Telegram's downloadFile needs an HTTPS URL and blob downloads
   // do not save in the Android WebView, so inside Telegram the bot
@@ -2031,7 +2146,12 @@
     var inTelegram = !!(tg && tg.initData);
     btn.disabled = true;
     try {
-      if (inTelegram && payloadData.pdf_id &&
+      // With a follow-up conversation on screen, the bot's
+      // stored PDF would miss it (Tamim, 2026-12-15): build
+      // the PDF in-page instead, conversation included, and
+      // share/download that file below.
+      var withConversation = fuHasConversation();
+      if (!withConversation && inTelegram && payloadData.pdf_id &&
           payloadData.launch === "keyboard" && tg.sendData) {
         btn.textContent = "PDF পাঠানো হচ্ছে…";
         tg.sendData(JSON.stringify(
@@ -2039,7 +2159,8 @@
         btn.textContent = "PDF chat-এ যাচ্ছে ✓";
         return;
       }
-      if (inTelegram && payloadData.pdf_id && tg.openTelegramLink) {
+      if (!withConversation && inTelegram && payloadData.pdf_id &&
+          tg.openTelegramLink) {
         btn.textContent = "PDF পাঠানো হচ্ছে…";
         tg.openTelegramLink("https://t.me/quantarix_ai_bot?start=eqpdf_" +
                             encodeURIComponent(payloadData.pdf_id));
