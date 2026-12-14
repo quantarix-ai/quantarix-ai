@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quant View</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
@@ -203,6 +203,22 @@
     font-size: 13.5px; margin-bottom: 2px;
   }
   @media print { .pager { display: none; } }
+  /* Follow-up via Firebase queue (Tamim, 2026-12-14): ask a
+     follow-up inside Quant View; bot answers in chat. */
+  .followup { margin-top: 22px; border-top: 1px solid var(--border-soft);
+    padding-top: 16px; }
+  .followup label { display:block; font-weight:600; font-size:15px;
+    color: var(--muted); margin-bottom: 8px; }
+  .followup textarea { width:100%; min-height:64px; resize:vertical;
+    font:inherit; font-size:16px; color:var(--ink);
+    background:var(--btn-bg); border:1px solid var(--btn-border);
+    border-radius:12px; padding:10px 12px; }
+  .followup-row { display:flex; align-items:center; gap:10px;
+    margin-top:10px; }
+  .followup-status { font-size:14px; color:var(--muted); }
+  .pdf-capture .followup { display:none; }
+  @media print { .followup { display:none; } }
+
   .error { border-color: var(--ink); }
   @media (max-width: 480px) {
     body { font-size: 16.5px; }
@@ -237,6 +253,15 @@
     <div class="content status" id="content">উত্তরটা খুলছি…</div>
     <div class="source" id="source" hidden></div>
     <nav class="pager" id="pager" hidden aria-label="Pages"></nav>
+    <section class="followup" id="followup" hidden>
+      <label for="followupText">Follow-up প্রশ্ন করো</label>
+      <textarea id="followupText" maxlength="1000"
+        placeholder="এই উত্তরটা নিয়ে আর কিছু জানতে চাইলে লেখো…"></textarea>
+      <div class="followup-row">
+        <button id="followupSend" type="button">Send</button>
+        <span class="followup-status" id="followupStatus"></span>
+      </div>
+    </section>
   </article>
 </main>
 
@@ -523,6 +548,83 @@
     });
   }
 
+
+  // ===== Firebase follow-up queue (Tamim, 2026-12-14) =====
+  // ONE place to fill: paste the Firebase web config values
+  // (apiKey + projectId) here AND in firebase_config.json for
+  // the bot. Empty = follow-up box stays hidden.
+  var FIREBASE_CONFIG = { apiKey: "AIzaSyCvZDw3pBX8ZIRPVOTCPBIPB2l4VblI8Zo", projectId: "quantarix-ai" };
+  var followupEl = document.getElementById("followup");
+  var followupTextEl = document.getElementById("followupText");
+  var followupSendEl = document.getElementById("followupSend");
+  var followupStatusEl = document.getElementById("followupStatus");
+  var followupBusy = false;
+
+  function telegramUser() {
+    try {
+      var u = Telegram.WebApp.initDataUnsafe &&
+              Telegram.WebApp.initDataUnsafe.user;
+      return (u && u.id) ? u : null;
+    } catch (e) { return null; }
+  }
+  function maybeShowFollowup(data) {
+    // Only for real bot answers (payload carries a context id),
+    // only when Firebase is configured, only inside Telegram
+    // (we need the user id so the bot can reply in chat).
+    var ok = !!(data && data.ctx && FIREBASE_CONFIG.apiKey &&
+                FIREBASE_CONFIG.projectId && telegramUser());
+    followupEl.hidden = !ok;
+  }
+  function fsStr(v) { return { stringValue: String(v == null ? "" : v) }; }
+  function followupDoc(user, question) {
+    return { fields: {
+      user_id: { integerValue: String(user.id) },
+      username: fsStr(user.username || ""),
+      question: fsStr(question),
+      context_id: fsStr(payloadData.ctx || ""),
+      context_title: fsStr(payloadData.title || ""),
+      context_source: fsStr(payloadData.source || ""),
+      chat_id: { integerValue: String(user.id) },
+      created_at: { timestampValue: new Date().toISOString() },
+      status: fsStr("new")
+    } };
+  }
+  async function sendFollowup() {
+    if (followupBusy) return;
+    var q = (followupTextEl.value || "").trim();
+    var user = telegramUser();
+    if (!q) { followupStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return; }
+    if (!user) {
+      followupStatusEl.textContent =
+        "Telegram থেকে খুললে follow-up করা যাবে।"; return;
+    }
+    followupBusy = true;
+    followupSendEl.disabled = true;
+    followupStatusEl.textContent = "পাঠাচ্ছি…";
+    try {
+      var url = "https://firestore.googleapis.com/v1/projects/" +
+        encodeURIComponent(FIREBASE_CONFIG.projectId) +
+        "/databases/(default)/documents/quantview_followups?key=" +
+        encodeURIComponent(FIREBASE_CONFIG.apiKey);
+      var res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(followupDoc(user, q.slice(0, 1000)))
+      });
+      if (!res.ok) throw new Error("firestore " + res.status);
+      followupTextEl.value = "";
+      followupStatusEl.textContent =
+        "✅ পাঠানো হয়েছে — উত্তর bot-এর chat-এ আসবে।";
+    } catch (e) {
+      followupStatusEl.textContent =
+        "পাঠানো যায়নি, আবার চেষ্টা করো।";
+    } finally {
+      followupBusy = false;
+      followupSendEl.disabled = false;
+    }
+  }
+  followupSendEl.addEventListener("click", sendFollowup);
+
   function render(data) {
     payloadData = data || {};
     var title = String(data.title || "Quant View").slice(0, 180);
@@ -557,6 +659,7 @@
     plainText = title + "\n\n" + allText +
       (data.source ? "\n\nSource: " + data.source : "");
     showPage(0, false);
+    maybeShowFollowup(data);
   }
 
   function pageWindow(total, cur) {
