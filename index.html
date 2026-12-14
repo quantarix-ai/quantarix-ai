@@ -1010,6 +1010,231 @@
     } catch (e) {}
   }
 
+  // ===== Back button / overlay stack (Tamim, 2026-12-15) =====
+  // Figure fullscreen থেকে mobile back চাপলে পুরো mini app
+  // বের হয়ে যাচ্ছিল: overlay খুললেও Telegram BackButton
+  // দেখানো হতো না, history entry-ও ছিল না। এখন সব overlay
+  // (figure / table / AI panel / crop / translator) একটা
+  // stack-এ থাকে: খুললে history pushState + Telegram
+  // BackButton show, back চাপলে শুধু সবচেয়ে উপরের overlay
+  // বন্ধ হয়, stack খালি হলে BackButton hide — তখনই back
+  // app থেকে বের করে। Nested overlay-তে একবার back = একটা
+  // overlay। X / বাইরে tap / Escape দিয়ে বন্ধ করলে history
+  // entry-টা অল্প পরে consume হয়; এর মধ্যে নতুন overlay
+  // খুললে (panel -> crop, panel -> figure ইত্যাদি) একই
+  // entry reuse হয়, যাতে history.back()-এর সঙ্গে pushState
+  // race না করে।
+  var overlayStack = [];   // {name, close, depth}
+  var overlayHistoryDepth = 0;
+  var overlayHistoryOk = true;
+  var overlayConsumeTimer = null;
+  var overlayExpectedPopDepth = null;
+  var overlayExpectedPopAt = 0;
+  var overlayLastPopHandledAt = 0;
+  try {
+    var overlayInitState = window.history && history.state;
+    if (overlayInitState &&
+        typeof overlayInitState.qvDepth === "number") {
+      overlayHistoryDepth = overlayInitState.qvDepth;
+    } else if (window.history && history.replaceState) {
+      var overlayBaseState = {};
+      if (overlayInitState && typeof overlayInitState === "object") {
+        for (var overlayKey in overlayInitState) {
+          overlayBaseState[overlayKey] = overlayInitState[overlayKey];
+        }
+      }
+      overlayBaseState.qvDepth = 0;
+      history.replaceState(overlayBaseState, "", location.href);
+    }
+  } catch (e) { overlayHistoryOk = false; }
+
+  function overlayTelegramBackButton() {
+    try {
+      return (window.Telegram && Telegram.WebApp &&
+              Telegram.WebApp.BackButton) || null;
+    } catch (e) { return null; }
+  }
+  function syncTelegramBackButton() {
+    var btn = overlayTelegramBackButton();
+    if (!btn) return;
+    try {
+      if (overlayStack.length) {
+        if (btn.show) btn.show();
+      } else if (btn.hide) {
+        btn.hide();
+      }
+    } catch (e) {}
+  }
+  function overlayMaxStackDepth() {
+    var max = 0;
+    overlayStack.forEach(function (entry) {
+      if (entry.depth > max) max = entry.depth;
+    });
+    return max;
+  }
+  function overlayCancelConsume() {
+    if (overlayConsumeTimer !== null) {
+      clearTimeout(overlayConsumeTimer);
+      overlayConsumeTimer = null;
+    }
+  }
+  function overlayScheduleConsume() {
+    // সব overlay বন্ধ, কিন্তু history-তে stale entry রয়ে
+    // গেছে: অল্প অপেক্ষা করে একবারে base-এ ফিরে যাও।
+    // অপেক্ষার মধ্যে নতুন overlay খুললে timer cancel হয়ে
+    // entry-টা reuse হবে (overlayOpened)।
+    overlayCancelConsume();
+    if (overlayStack.length || !overlayHistoryOk ||
+        overlayHistoryDepth <= 0) return;
+    overlayConsumeTimer = setTimeout(function () {
+      overlayConsumeTimer = null;
+      if (overlayStack.length || !overlayHistoryOk ||
+          overlayHistoryDepth <= 0) return;
+      var steps = overlayHistoryDepth;
+      overlayExpectedPopDepth = 0;
+      overlayExpectedPopAt = Date.now();
+      overlayHistoryDepth = 0;
+      try { history.go(-steps); } catch (e) {}
+    }, 450);
+  }
+  function overlayOpened(name, closeFn) {
+    for (var i = 0; i < overlayStack.length; i++) {
+      if (overlayStack[i].name === name) {
+        overlayStack[i].close = closeFn;
+        syncTelegramBackButton();
+        return;
+      }
+    }
+    overlayCancelConsume();
+    var entry = { name: name, close: closeFn, depth: 0 };
+    if (overlayHistoryDepth > overlayMaxStackDepth()) {
+      // Stale entry আছে (আগের overlay X দিয়ে বন্ধ হয়েছে
+      // বা panel থেকে অন্য overlay-তে যাওয়া হচ্ছে): নতুন
+      // entry না বানিয়ে ওইটাই reuse করো।
+      entry.depth = overlayHistoryDepth;
+      if (overlayHistoryOk) {
+        try {
+          history.replaceState(
+            { qvOverlay: name, qvDepth: entry.depth },
+            "", location.href);
+        } catch (e) { overlayHistoryOk = false; }
+      }
+    } else {
+      entry.depth = overlayHistoryDepth + 1;
+      overlayHistoryDepth = entry.depth;
+      if (overlayHistoryOk) {
+        try {
+          history.pushState(
+            { qvOverlay: name, qvDepth: entry.depth },
+            "", location.href);
+        } catch (e) { overlayHistoryOk = false; }
+      }
+    }
+    overlayStack.push(entry);
+    syncTelegramBackButton();
+  }
+  function overlayClosed(name, opts) {
+    var idx = -1;
+    for (var i = overlayStack.length - 1; i >= 0; i--) {
+      if (overlayStack[i].name === name) { idx = i; break; }
+    }
+    if (idx < 0) { syncTelegramBackButton(); return; }
+    overlayStack.splice(idx, 1);
+    syncTelegramBackButton();
+    // popstate দিয়ে বন্ধ হলে history ইতিমধ্যে পিছিয়ে গেছে;
+    // নইলে stack খালি হলে stale entry consume-এর ব্যবস্থা।
+    if (!opts || !opts.fromPopstate) overlayScheduleConsume();
+  }
+  function overlayCloseTop() {
+    var top = overlayStack[overlayStack.length - 1];
+    if (!top) return false;
+    top.close({});
+    // Close function কোনো কারণে entry না সরালে জোর করে সরাও,
+    // যাতে BackButton আটকে না থাকে।
+    if (overlayStack[overlayStack.length - 1] === top) {
+      overlayClosed(top.name, {});
+    }
+    return true;
+  }
+  window.addEventListener("popstate", function (e) {
+    var state = (e && e.state) || {};
+    var depth = typeof state.qvDepth === "number"
+      ? state.qvDepth : 0;
+    var prevDepth = overlayHistoryDepth;
+    overlayHistoryDepth = depth;
+    overlayCancelConsume();
+    if (overlayExpectedPopDepth !== null &&
+        depth === overlayExpectedPopDepth &&
+        Date.now() - overlayExpectedPopAt < 3000) {
+      // নিজের schedule করা history.go()-এর popstate: overlay
+      // আগেই বন্ধ, আর কিছু করার নেই (app থেকে বের নয়)।
+      overlayExpectedPopDepth = null;
+      syncTelegramBackButton();
+      return;
+    }
+    overlayExpectedPopDepth = null;
+    if (depth >= prevDepth) {
+      // Forward navigation / অচেনা state: overlay আবার
+      // খুলো না, শুধু depth মিলিয়ে রাখো।
+      syncTelegramBackButton();
+      return;
+    }
+    // Back: এই depth-এর উপরের overlay-গুলো বন্ধ করো,
+    // সবচেয়ে উপরেরটা আগে। একটা বন্ধ হলেই থামো — stale
+    // entry skip করে app থেকে বের করে দিও না।
+    var closedAny = false;
+    while (overlayStack.length &&
+           overlayStack[overlayStack.length - 1].depth > depth) {
+      var top = overlayStack[overlayStack.length - 1];
+      top.close({ fromPopstate: true });
+      if (overlayStack[overlayStack.length - 1] === top) {
+        overlayClosed(top.name, { fromPopstate: true });
+      }
+      closedAny = true;
+      // History এক ধাপ পিছিয়েছে, তাই শুধু সবচেয়ে উপরের
+      // overlay-টাই এই back-এ বন্ধ হবে; নিচেরগুলো পরের
+      // back-এর জন্য থাকবে (তাদের depth <= depth হলে loop
+      // এমনিতেই থামে, stale depth থাকলেও একবারে একটা)।
+      break;
+    }
+    if (closedAny) {
+      overlayLastPopHandledAt = Date.now();
+    } else if (overlayHistoryOk && depth > 0 &&
+               overlayMaxStackDepth() < depth) {
+      // Stale entry pop হয়েছে (overlay আগেই X দিয়ে বন্ধ),
+      // আর নিচে কোনো overlay নেই ওই depth-এ: পরের stale
+      // entry-টাও skip করো, যাতে browser back আটকে না যায়।
+      // Stack-এর top depth == depth হলে এখানে আসে না —
+      // ওই overlay-টাই এখন current, সেটা খোলা থাকবে।
+      try { history.back(); } catch (err) {}
+    }
+    syncTelegramBackButton();
+  });
+  (function () {
+    var btn = overlayTelegramBackButton();
+    if (btn && btn.onClick) {
+      try {
+        btn.onClick(function () {
+          // একই device-back-এ popstate-ও fire হলে দ্বিতীয়বার
+          // আরেকটা overlay বন্ধ করে দিও না।
+          if (Date.now() - overlayLastPopHandledAt < 300) return;
+          overlayCloseTop();
+        });
+      } catch (e) {}
+    }
+    syncTelegramBackButton();
+  })();
+  // Escape-ও nested-এ শুধু সবচেয়ে উপরের overlay বন্ধ করবে
+  // (আগে প্রতিটা overlay-র আলাদা handler সব একসঙ্গে
+  // বন্ধ করে দিত)। Capture phase-এ ধরে বাকি handler থামাও।
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !overlayStack.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    overlayCloseTop();
+  }, true);
+
 
   // Theme toggle beside Copy (Tamim, 2026-12-14): Light/Dark;
   // the last selected theme is saved and restored next time.
@@ -1102,6 +1327,7 @@
     tableDialogBodyEl.appendChild(wrap);
     lastExpandBtn = btn || null;
     tableOverlayEl.hidden = false;
+    overlayOpened("table", closeTableExpand);
     document.body.style.overflow = "hidden";
     setTableZoom(1);
     tableDialogBodyEl.scrollTop = 0;
@@ -1118,8 +1344,8 @@
     tableCloseBtn.focus();
   }
 
-  function closeTableExpand() {
-    if (tableOverlayEl.hidden) return;
+  function closeTableExpand(opts) {
+    if (tableOverlayEl.hidden) { overlayClosed("table", opts); return; }
     tableOverlayEl.hidden = true;
     tableDialogBodyEl.innerHTML = "";
     document.body.style.overflow = "";
@@ -1130,6 +1356,7 @@
     } catch (e) {}
     if (lastExpandBtn) lastExpandBtn.focus();
     lastExpandBtn = null;
+    overlayClosed("table", opts);
   }
 
   tableCloseBtn.addEventListener("click", closeTableExpand);
@@ -1553,21 +1780,23 @@
     figCancelPendingClose();
     figLastTap = 0;
     figOverlayEl.hidden = false;
+    overlayOpened("figure", closeFigure);
     document.body.style.overflow = "hidden";
     if (typeof syncScrollChrome === "function") syncScrollChrome();
     figApply();
     document.getElementById("figCloseBtn").focus();
   }
-  function closeFigure() {
+  function closeFigure(opts) {
     figCancelPendingClose();
     figLastTap = 0;
-    if (figOverlayEl.hidden) return;
+    if (figOverlayEl.hidden) { overlayClosed("figure", opts); return; }
     figOverlayEl.hidden = true;
     figZoomEl.innerHTML = "";
     if (typeof syncScrollChrome === "function") syncScrollChrome();
     document.body.style.overflow = "";
     if (figReturnFocus && figReturnFocus.focus) figReturnFocus.focus();
     figReturnFocus = null;
+    overlayClosed("figure", opts);
   }
   document.addEventListener("click", function (e) {
     if (!figOverlayEl.hidden) return;
@@ -1937,13 +2166,14 @@
       } catch (e) {}
     }
     fuFabEl.classList.add("open");
+    overlayOpened("panel", closeFuPanel);
     fuDockEl.classList.add("panel-open");
     syncScrollChrome();
     fuIconEl.setAttribute("aria-expanded", "true");
     if (typeof trSyncIcon === "function") trSyncIcon();
     setTimeout(function () { fuTextEl.focus(); }, 320);
   }
-  function closeFuPanel() {
+  function closeFuPanel(opts) {
     // Minimise back to the two floating icons (AI + crop).
     fuFabEl.classList.remove("open");
     fuDockEl.classList.remove("panel-open");
@@ -1951,6 +2181,7 @@
     fuIconEl.setAttribute("aria-expanded", "false");
     if (typeof trSyncIcon === "function") trSyncIcon();
     if (document.activeElement === fuTextEl) fuTextEl.blur();
+    overlayClosed("panel", opts);
   }
   fuIconEl.addEventListener("click", function () {
     openFuPanel(true);
@@ -2446,13 +2677,14 @@
       x: vw * 0.12, y: vh * 0.22, w: vw * 0.76, h: vh * 0.42 });
     cropPaint();
     cropOverlayEl.hidden = false;
+    overlayOpened("crop", closeCrop);
     syncScrollChrome();
     cropBarEl.hidden = false;
     cropHintEl.hidden = false;
     document.body.style.overflow = "hidden";
     if (typeof trSyncIcon === "function") trSyncIcon();
   }
-  function closeCrop() {
+  function closeCrop(opts) {
     cropOverlayEl.hidden = true;
     syncScrollChrome();
     cropBarEl.hidden = true;
@@ -2460,6 +2692,7 @@
     cropDrag = null;
     document.body.style.overflow = "";
     if (typeof trSyncIcon === "function") trSyncIcon();
+    overlayClosed("crop", opts);
   }
   fuCropBtnEl.addEventListener("click", openCrop);
   document.getElementById("cropCancel")
@@ -2656,16 +2889,18 @@
     trRetryEl.hidden = true;
     trBackdropEl.classList.add("open");
     trSheetEl.classList.add("open");
+    overlayOpened("translator", closeTranslator);
     trSheetEl.setAttribute("aria-hidden", "false");
     trSyncIcon();
     runTranslation();
   }
-  function closeTranslator() {
+  function closeTranslator(opts) {
     trBackdropEl.classList.remove("open");
     trSheetEl.classList.remove("open");
     trSheetEl.setAttribute("aria-hidden", "true");
     trSheetEl.style.transform = "";
     trSyncIcon();
+    overlayClosed("translator", opts);
   }
   document.getElementById("trClose")
     .addEventListener("click", closeTranslator);
