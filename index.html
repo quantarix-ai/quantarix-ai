@@ -43,7 +43,7 @@
     --current-bg:#111; --current-ink:#fff;
     background:#fff !important; color:#111 !important;
   }
-  .pdf-capture figure svg { filter:none !important; }
+  .pdf-capture figure svg { filter:none !important; color:#111; }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
   body {
@@ -162,10 +162,83 @@
   .pdf-capture .table-tools { display: none; }
   @media print { .table-tools, .table-overlay { display: none; } }
   figure { margin: 18px 0; text-align: center; }
-  figure svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; color: var(--ink); background: #fff; }
-  /* Figures are drawn black-on-white; invert in dark theme. */
-  html[data-theme="dark"] figure svg { filter: invert(1); }
-  figure svg > rect:first-child { fill: #fff; stroke: #ddd; }
+  /* Figure theme (Tamim, 2026-12-15): transparent background,
+     ink follows the theme — NO white panel that inverts into
+     a black rectangle in dark theme. Old payloads with
+     explicit black/white paint are remapped here too. */
+  figure svg, .fig-stage svg {
+    display: block; width: 100%; max-width: 620px; height: auto;
+    margin: 0 auto; color: var(--ink); background: transparent;
+  }
+  figure svg { cursor: zoom-in; }
+  figure svg text, .fig-stage svg text { fill: currentColor; }
+  figure svg [stroke="#111"], figure svg [stroke="#111111"],
+  figure svg [stroke="#000"], figure svg [stroke="#000000"],
+  figure svg [stroke="black"],
+  .fig-stage svg [stroke="#111"], .fig-stage svg [stroke="#111111"],
+  .fig-stage svg [stroke="#000"], .fig-stage svg [stroke="#000000"],
+  .fig-stage svg [stroke="black"] { stroke: currentColor; }
+  figure svg [fill="#111"], figure svg [fill="#111111"],
+  figure svg [fill="#000"], figure svg [fill="#000000"],
+  figure svg [fill="black"],
+  .fig-stage svg [fill="#111"], .fig-stage svg [fill="#111111"],
+  .fig-stage svg [fill="#000"], .fig-stage svg [fill="#000000"],
+  .fig-stage svg [fill="black"] { fill: currentColor; }
+  figure svg [fill="#fff"], figure svg [fill="#ffffff"],
+  figure svg [fill="white"],
+  .fig-stage svg [fill="#fff"], .fig-stage svg [fill="#ffffff"],
+  .fig-stage svg [fill="white"] { fill: none; }
+  figure svg [fill="#eee"], figure svg [fill="#f2f2f2"],
+  figure svg [fill="#f4f4f4"], figure svg [fill="#f5f5f5"],
+  figure svg [fill="#ddd"], figure svg [fill="#e3e3e3"],
+  .fig-stage svg [fill="#eee"], .fig-stage svg [fill="#f2f2f2"],
+  .fig-stage svg [fill="#f4f4f4"], .fig-stage svg [fill="#f5f5f5"],
+  .fig-stage svg [fill="#ddd"], .fig-stage svg [fill="#e3e3e3"] {
+    fill: var(--row);
+  }
+  .pdf-capture figure svg { color: #111; }
+  /* Figure viewer (Tamim, 2026-12-15): tap any figure ->
+     fullscreen figure-only view, pinch / double-tap / buttons
+     to zoom, drag to pan while zoomed. */
+  .fig-overlay {
+    position: fixed; inset: 0; z-index: 65; display: grid;
+    place-items: center; padding: 12px;
+    background: rgba(0,0,0,.62);
+  }
+  .fig-overlay[hidden] { display: none; }
+  .fig-dialog {
+    background: var(--card); color: var(--ink); border-radius: 16px;
+    width: min(980px, 97vw); max-height: 94dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0,0,0,.4);
+  }
+  .fig-head {
+    display: flex; align-items: center; gap: 7px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border-soft);
+    font-weight: 700; font-size: 15px;
+  }
+  .fig-head .fig-title { flex: 1; min-width: 0; }
+  .fig-zoom-btn { min-width: 38px; padding: 5px 9px; }
+  .fig-zoom-level { min-width: 58px; text-align: center; }
+  .fig-stage {
+    overflow: hidden; touch-action: none; cursor: zoom-in;
+    display: grid; place-items: center;
+    padding: 14px; min-height: 220px; max-height: calc(94dvh - 130px);
+    -webkit-user-select: none; user-select: none;
+  }
+  .fig-stage.zoomed { cursor: grab; }
+  .fig-stage.zoomed:active { cursor: grabbing; }
+  .fig-zoom { transform-origin: center center; will-change: transform; }
+  .fig-stage svg {
+    width: min(900px, calc(97vw - 52px));
+    max-height: calc(94dvh - 170px);
+  }
+  .fig-caption {
+    padding: 0 16px 14px; color: var(--muted);
+    font-size: 14.5px; line-height: 1.55; text-align: center;
+  }
+  .fig-caption:empty { display: none; }
+  @media print { .fig-overlay { display: none; } }
   figcaption { margin-top: 7px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
   .eq-display {
     overflow-x: auto; overflow-y: hidden; padding: 6px 2px; margin: 4px 0 10px;
@@ -275,7 +348,7 @@
      icons are frosted glass with soft shadow, NO black
      border. More transparent (Tamim, 2026-12-15); blur
      kept moderate (14px) for low-end WebView. */
-  .fu-fab, .fu-crop-btn, .fu-translate-btn {
+  .fu-fab, .fu-crop-btn, .fu-translate-btn, .fu-pdf-btn {
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(14px) saturate(1.5);
     backdrop-filter: blur(14px) saturate(1.5);
@@ -289,7 +362,7 @@
     display: flex; align-items: flex-end; gap: 10px;
   }
   .fu-dock[hidden] { display: none; }
-  .fu-crop-btn, .fu-translate-btn {
+  .fu-crop-btn, .fu-translate-btn, .fu-pdf-btn {
     width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%;
     color: var(--ink);
     padding: 0;
@@ -297,7 +370,7 @@
     transition: opacity .25s ease, transform .35s ease,
                 width .35s ease, margin .35s ease;
   }
-  .fu-crop-btn svg, .fu-translate-btn svg {
+  .fu-crop-btn svg, .fu-translate-btn svg, .fu-pdf-btn svg {
     width: 20px; height: 20px; display: block;
   }
   /* Translator icon (Tamim, 2026-12-15): only appears while
@@ -310,10 +383,63 @@
     opacity: 1; pointer-events: auto; transform: scale(1);
     width: 40px; margin-left: 0; border-width: 1px;
   }
+  /* Floating PDF download (Tamim, 2026-12-15): glass icon the
+     same size as the AI/crop icons, beside the AI button,
+     appears only after scrolling down, hides back at top. */
+  .fu-pdf-btn {
+    opacity: 0; pointer-events: none; transform: scale(.4);
+    width: 0; margin-right: -10px; border-width: 0;
+  }
+  .fu-pdf-btn.show {
+    opacity: 1; pointer-events: auto; transform: scale(1);
+    width: 40px; margin-right: 0; border-width: 1px;
+  }
+  .fu-pdf-btn:disabled { opacity: .45; }
   .fu-dock.panel-open .fu-crop-btn,
+  .fu-dock.panel-open .fu-pdf-btn,
   .fu-dock.panel-open .fu-translate-btn {
     opacity: 0; pointer-events: none; transform: scale(.4);
     width: 0; margin-left: -10px; border-width: 0;
+  }
+  .fu-dock.panel-open .fu-pdf-btn { margin-right: -10px; }
+  /* Dock shown only for the PDF icon (no follow-up): hide
+     the AI/crop/translate icons. */
+  .fu-dock.no-fu .fu-fab, .fu-dock.no-fu .fu-crop-btn,
+  .fu-dock.no-fu .fu-translate-btn { display: none; }
+  /* Jump arrows (Tamim, 2026-12-15): three small glass
+     buttons appear on a light scroll, bottom-right above the
+     dock so they never clutter the AI row. Left = last AI
+     message, middle = top, right = my last message. */
+  .jump-arrows {
+    position: fixed; right: 12px; z-index: 54;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    display: flex; gap: 6px; padding: 5px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+    opacity: 0; pointer-events: none; transform: translateY(10px) scale(.92);
+    transition: opacity .25s ease, transform .3s ease;
+  }
+  .jump-arrows.show {
+    opacity: 1; pointer-events: auto; transform: none;
+  }
+  .jump-arrows button {
+    width: 34px; height: 34px; padding: 0; border: 0;
+    border-radius: 50%; background: transparent; color: var(--ink);
+    display: grid; place-items: center;
+  }
+  .jump-arrows button:active { background: var(--btn-active); }
+  .jump-arrows button:disabled { opacity: .32; }
+  .jump-arrows svg { width: 18px; height: 18px; display: block; }
+  @media print { .jump-arrows { display: none; } }
+  /* Brief highlight on the message we jumped to. */
+  .jump-highlight {
+    outline: 2px solid var(--ink); outline-offset: 4px;
+    border-radius: 10px;
+    transition: outline-color .4s ease;
   }
   .fu-fab {
     position: relative; flex: 0 0 auto;
@@ -607,7 +733,7 @@
   @media print {
     html, body { background: #fff; color: #111; }
     .reply { background: #fff; color: #111; }
-    figure svg { filter: none !important; }
+    figure svg { filter: none !important; color: #111; }
     .shell { max-width: none; padding: 0; }
     .topbar { display: none; }
     .reply { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
@@ -638,6 +764,12 @@
      small crop/box icon beside it (crop-to-ask). Clicking
      outside the open panel minimises back to the two icons. -->
 <div class="fu-dock" id="fuDock" hidden>
+<button class="fu-pdf-btn" id="fuPdfBtn" type="button"
+  aria-label="PDF download করো" title="PDF download">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+    aria-hidden="true"><path d="M12 3v12"/><path d="M6.5 10.5L12 16l5.5-5.5"/><path d="M4 19.5h16"/></svg>
+</button>
 <div class="fu-fab" id="fuFab">
   <button class="fu-icon" id="fuIcon" type="button"
     aria-label="Follow-up প্রশ্ন করো" aria-expanded="false">
@@ -693,6 +825,30 @@
 </button>
 </div>
 
+<!-- Jump arrows (Tamim, 2026-12-15): light scroll -> three
+     glass arrows; left = AI-এর last message, middle = top,
+     right = আমার last message. -->
+<div class="jump-arrows" id="jumpArrows" aria-hidden="true">
+  <button id="jumpAiBtn" type="button" disabled
+    aria-label="AI-এর last message-এ যাও" title="AI-এর last message">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/><path d="M12 8l.9 2.1L15 11l-2.1.9L12 14l-.9-2.1L9 11l2.1-.9z"/></svg>
+  </button>
+  <button id="jumpTopBtn" type="button"
+    aria-label="একদম উপরে যাও" title="একদম উপরে">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/></svg>
+  </button>
+  <button id="jumpMineBtn" type="button" disabled
+    aria-label="আমার last message-এ যাও" title="আমার last message">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/><circle cx="12" cy="10" r="2.4"/><path d="M8.2 16.4c.8-1.5 2.1-2.2 3.8-2.2s3 .7 3.8 2.2"/></svg>
+  </button>
+</div>
+
 <!-- Translator bottom sheet (Tamim, 2026-12-15) -->
 <div class="tr-backdrop" id="trBackdrop"></div>
 <div class="tr-sheet" id="trSheet" role="dialog" aria-modal="true"
@@ -736,6 +892,28 @@
 <div class="crop-bar" id="cropBar" hidden>
   <button id="cropCancel" type="button" aria-label="Cancel">✕</button>
   <button id="cropDone" type="button" aria-label="Done">✓</button>
+</div>
+
+<!-- Figure viewer (Tamim, 2026-12-15): tap any figure ->
+     fullscreen figure only, pinch/double-tap/buttons zoom,
+     drag to pan, caption below. -->
+<div class="fig-overlay" id="figOverlay" hidden>
+  <div class="fig-dialog" role="dialog" aria-modal="true" aria-label="Figure">
+    <div class="fig-head">
+      <span class="fig-title">Figure</span>
+      <button class="fig-zoom-btn" id="figZoomOut" type="button"
+        aria-label="Zoom out">−</button>
+      <button class="fig-zoom-btn fig-zoom-level" id="figZoomLevel"
+        type="button" aria-label="Reset zoom">100%</button>
+      <button class="fig-zoom-btn" id="figZoomIn" type="button"
+        aria-label="Zoom in">+</button>
+      <button id="figCloseBtn" type="button" aria-label="Close">✕ Close</button>
+    </div>
+    <div class="fig-stage" id="figStage">
+      <div class="fig-zoom" id="figZoom"></div>
+    </div>
+    <div class="fig-caption" id="figCaption"></div>
+  </div>
 </div>
 
 <div class="table-overlay" id="tableOverlay" hidden>
@@ -1022,21 +1200,262 @@
   function fixSvgLabels(root) {
     var map = {lambda:"\u03bb", alpha:"\u03b1", beta:"\u03b2", gamma:"\u03b3",
       theta:"\u03b8", mu:"\u03bc", sigma:"\u03c3", pi:"\u03c0", phi:"\u03c6",
+      omega:"\u03c9", delta:"\u03b4", epsilon:"\u03b5", rho:"\u03c1",
+      tau:"\u03c4", nu:"\u03bd", chi:"\u03c7", psi:"\u03c8", xi:"\u03be",
       infty:"\u221e", leq:"\u2264", geq:"\u2265", neq:"\u2260", times:"\u00d7",
       cdot:"\u00b7", pm:"\u00b1", approx:"\u2248", rightarrow:"\u2192",
-      to:"\u2192", sqrt:"\u221a", sum:"\u2211", int:"\u222b", Delta:"\u0394"};
+      to:"\u2192", sqrt:"\u221a", sum:"\u2211", int:"\u222b", Delta:"\u0394",
+      Omega:"\u03a9", Sigma:"\u03a3", Theta:"\u0398", Lambda:"\u039b",
+      Phi:"\u03a6", Gamma:"\u0393"};
+    var names = Object.keys(map).join("|");
     root.querySelectorAll("svg text").forEach(function (t) {
-      var s = t.textContent || "";
-      if (s.indexOf("\\") === -1) return;
-      s = s.replace(/\\[()\[\]]/g, "")
-           .replace(/\\(lambda|alpha|beta|gamma|theta|mu|sigma|pi|phi|infty|leq|geq|neq|times|cdot|pm|approx|rightarrow|to|sqrt|sum|int|Delta)\b/g,
-                    function (m, k) { return map[k] || m; })
-           .replace(/\\[a-zA-Z]+/g, "")
-           .replace(/[{}]/g, "")
-           .replace(/\s+/g, " ").trim();
-      t.textContent = s;
+      var s = t.textContent || "", orig = s;
+      if (s.indexOf("\\") !== -1) {
+        s = s.replace(/\\[()\[\]]/g, "")
+             .replace(new RegExp("\\\\(" + names + ")\\b", "g"),
+                      function (m, k) { return map[k] || m; })
+             .replace(/\\[a-zA-Z]+/g, "")
+             .replace(/[{}]/g, "")
+             .replace(/\s+/g, " ").trim();
+      }
+      // Spelled-out Greek names (Tamim, 2026-12-15):
+      // X(omega) must read X(\u03c9), never the literal word.
+      var greek = "alpha|beta|gamma|delta|epsilon|theta|lambda|mu|nu|xi|pi|rho|sigma|tau|phi|chi|psi|omega|Alpha|Beta|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega";
+      s = s.replace(new RegExp("\\b(" + greek + ")\\b", "g"),
+                    function (m, k) { return map[k] || m; });
+      if (s !== orig) t.textContent = s;
     });
   }
+
+
+  // Figure repair for old payloads (Tamim, 2026-12-15):
+  // drop the full-canvas background rect (black rectangle in
+  // dark theme), fit labels inside their boxes using the real
+  // measured text length, centre them, pad the viewBox.
+  function fitSvgFigures(root) {
+    (root || document).querySelectorAll("figure svg").forEach(function (svg) {
+      try {
+        var vb = (svg.getAttribute("viewBox") || "0 0 640 400")
+          .split(/[\s,]+/).map(Number);
+        if (vb.length !== 4 || !(vb[2] > 0)) vb = [0, 0, 640, 400];
+        var rects = Array.prototype.slice.call(
+          svg.querySelectorAll("rect")).filter(function (r) {
+            return +r.getAttribute("width") > 30 &&
+                   +r.getAttribute("height") > 14;
+          });
+        rects.slice().forEach(function (r) {
+          var x = +r.getAttribute("x") || 0, y = +r.getAttribute("y") || 0;
+          var w = +r.getAttribute("width"), h = +r.getAttribute("height");
+          if (w >= 0.9 * vb[2] && h >= 0.9 * vb[3] &&
+              x <= vb[0] + 0.06 * vb[2] && y <= vb[1] + 0.06 * vb[3]) {
+            r.remove();
+            rects.splice(rects.indexOf(r), 1);
+          }
+        });
+        svg.querySelectorAll("text").forEach(function (t) {
+          if (!t.textContent.trim() || !t.getComputedTextLength) return;
+          var fs = parseFloat(t.getAttribute("font-size")) || 16;
+          var len = t.getComputedTextLength();
+          var x = parseFloat(t.getAttribute("x"));
+          var y = parseFloat(t.getAttribute("y"));
+          if (isNaN(x) || isNaN(y)) return;
+          var anchor = (t.getAttribute("text-anchor") || "").toLowerCase();
+          var centre = anchor === "middle" ? x
+            : (anchor === "end" ? x - len / 2 : x + len / 2);
+          var box = null;
+          rects.forEach(function (r) {
+            var rx = +r.getAttribute("x") || 0, ry = +r.getAttribute("y") || 0;
+            var rw = +r.getAttribute("width"), rh = +r.getAttribute("height");
+            if (centre >= rx - 6 && centre <= rx + rw + 6 &&
+                y >= ry - 4 && y <= ry + rh + 8 &&
+                (!box || rw * rh < (+box.getAttribute("width")) *
+                                   (+box.getAttribute("height")))) {
+              box = r;
+            }
+          });
+          if (box) {
+            var bw = +box.getAttribute("width");
+            if (len > bw - 16 && bw > 36) {
+              fs = Math.max(11, fs * (bw - 16) / len);
+              t.setAttribute("font-size", Math.round(fs * 10) / 10);
+              len = t.getComputedTextLength();
+            }
+            if (len > bw - 16) {
+              var need = len + 20;
+              var cx = (+box.getAttribute("x") || 0) + bw / 2;
+              var nx = Math.max(vb[0] + 4, cx - need / 2);
+              if (nx + need > vb[0] + vb[2] - 4) {
+                nx = Math.max(vb[0] + 4, vb[0] + vb[2] - 4 - need);
+              }
+              box.setAttribute("x", nx);
+              box.setAttribute("width", need);
+              bw = need;
+            }
+            centre = (+box.getAttribute("x") || 0) + bw / 2;
+            t.setAttribute("x", centre);
+            t.setAttribute("text-anchor", "middle");
+            anchor = "middle";
+          }
+          if (centre - len / 2 < vb[0] + 6 ||
+              centre + len / 2 > vb[0] + vb[2] - 6) {
+            if (len > vb[2] - 24) {
+              fs = Math.max(11, fs * (vb[2] - 24) / len);
+              t.setAttribute("font-size", Math.round(fs * 10) / 10);
+              len = t.getComputedTextLength();
+            }
+            centre = Math.min(Math.max(centre, vb[0] + 6 + len / 2),
+                              vb[0] + vb[2] - 6 - len / 2);
+            t.setAttribute("x", anchor === "middle" ? centre
+              : (anchor === "end" ? centre + len / 2
+                                  : centre - len / 2));
+          }
+        });
+        if (!svg.dataset.padded) {
+          svg.dataset.padded = "1";
+          svg.setAttribute("viewBox",
+            (vb[0] - 20) + " " + (vb[1] - 20) + " " +
+            (vb[2] + 40) + " " + (vb[3] + 40));
+        }
+      } catch (e) {}
+    });
+  }
+
+  // ===== Figure viewer (Tamim, 2026-12-15) =====
+  // Tap any figure -> fullscreen figure-only view with caption;
+  // pinch, double-tap and +/- buttons zoom, drag pans while
+  // zoomed; X / backdrop / Escape closes.
+  var figOverlayEl = document.getElementById("figOverlay");
+  var figStageEl = document.getElementById("figStage");
+  var figZoomEl = document.getElementById("figZoom");
+  var figCaptionEl = document.getElementById("figCaption");
+  var figLevelEl = document.getElementById("figZoomLevel");
+  var figScale = 1, figTx = 0, figTy = 0, figReturnFocus = null;
+  function figApply() {
+    figScale = Math.min(5, Math.max(1, figScale));
+    if (figScale === 1) { figTx = 0; figTy = 0; }
+    var maxX = figStageEl.clientWidth * (figScale - 1) / 2 + 40;
+    var maxY = figStageEl.clientHeight * (figScale - 1) / 2 + 40;
+    figTx = Math.min(maxX, Math.max(-maxX, figTx));
+    figTy = Math.min(maxY, Math.max(-maxY, figTy));
+    figZoomEl.style.transform =
+      "translate(" + figTx + "px," + figTy + "px) scale(" +
+      figScale + ")";
+    figLevelEl.textContent = Math.round(figScale * 100) + "%";
+    figStageEl.classList.toggle("zoomed", figScale > 1);
+  }
+  function figZoomBy(factor, cx, cy) {
+    var old = figScale;
+    figScale = Math.min(5, Math.max(1, figScale * factor));
+    if (cx !== undefined && old !== figScale) {
+      var r = figStageEl.getBoundingClientRect();
+      var px = cx - (r.left + r.width / 2);
+      var py = cy - (r.top + r.height / 2);
+      figTx = px - (px - figTx) * (figScale / old);
+      figTy = py - (py - figTy) * (figScale / old);
+    }
+    figApply();
+  }
+  function openFigure(figure) {
+    var svg = figure.querySelector("svg");
+    if (!svg) return;
+    figZoomEl.innerHTML = "";
+    figZoomEl.appendChild(svg.cloneNode(true));
+    var cap = figure.querySelector("figcaption");
+    figCaptionEl.textContent = cap ? cap.textContent.trim() : "";
+    figScale = 1; figTx = 0; figTy = 0;
+    figOverlayEl.hidden = false;
+    document.body.style.overflow = "hidden";
+    if (typeof syncScrollChrome === "function") syncScrollChrome();
+    figApply();
+    document.getElementById("figCloseBtn").focus();
+  }
+  function closeFigure() {
+    if (figOverlayEl.hidden) return;
+    figOverlayEl.hidden = true;
+    figZoomEl.innerHTML = "";
+    if (typeof syncScrollChrome === "function") syncScrollChrome();
+    document.body.style.overflow = "";
+    if (figReturnFocus && figReturnFocus.focus) figReturnFocus.focus();
+    figReturnFocus = null;
+  }
+  document.addEventListener("click", function (e) {
+    if (!figOverlayEl.hidden) return;
+    var fig = e.target.closest && e.target.closest("figure");
+    if (!fig || !fig.querySelector("svg")) return;
+    if (e.target.closest(".fu-dock,.crop-overlay,.table-overlay")) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel.toString() || "").trim()) return;
+    figReturnFocus = document.activeElement;
+    openFigure(fig);
+  });
+  document.getElementById("figCloseBtn")
+    .addEventListener("click", closeFigure);
+  figOverlayEl.addEventListener("click", function (e) {
+    if (e.target === figOverlayEl) closeFigure();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeFigure();
+  });
+  document.getElementById("figZoomIn").addEventListener("click",
+    function () { figZoomBy(1.4); });
+  document.getElementById("figZoomOut").addEventListener("click",
+    function () { figZoomBy(1 / 1.4); });
+  figLevelEl.addEventListener("click", function () {
+    figScale = 1; figTx = 0; figTy = 0; figApply();
+  });
+  figStageEl.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    figZoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
+  }, { passive: false });
+  var figPointers = {}, figPinchDist = 0, figLastTap = 0;
+  figStageEl.addEventListener("pointerdown", function (e) {
+    figStageEl.setPointerCapture(e.pointerId);
+    figPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var pts = Object.values(figPointers);
+    if (pts.length === 2) {
+      figPinchDist = Math.hypot(pts[0].x - pts[1].x,
+                                pts[0].y - pts[1].y);
+    }
+  });
+  figStageEl.addEventListener("pointermove", function (e) {
+    var prev = figPointers[e.pointerId];
+    if (!prev) return;
+    var ptsBefore = Object.values(figPointers);
+    figPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var pts = Object.values(figPointers);
+    if (pts.length === 2 && figPinchDist > 0) {
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      var midX = (pts[0].x + pts[1].x) / 2;
+      var midY = (pts[0].y + pts[1].y) / 2;
+      figZoomBy(d / figPinchDist, midX, midY);
+      figPinchDist = d;
+    } else if (pts.length === 1 && figScale > 1) {
+      figTx += e.clientX - prev.x;
+      figTy += e.clientY - prev.y;
+      figApply();
+    }
+  });
+  function figPointerEnd(e) {
+    delete figPointers[e.pointerId];
+    if (Object.keys(figPointers).length < 2) figPinchDist = 0;
+  }
+  figStageEl.addEventListener("pointerup", function (e) {
+    var wasSingle = Object.keys(figPointers).length === 1;
+    figPointerEnd(e);
+    if (!wasSingle) return;
+    var now = Date.now();
+    if (now - figLastTap < 320) {
+      figLastTap = 0;
+      if (figScale > 1) {
+        figScale = 1; figTx = 0; figTy = 0; figApply();
+      } else {
+        figZoomBy(2.5, e.clientX, e.clientY);
+      }
+    } else {
+      figLastTap = now;
+    }
+  });
+  figStageEl.addEventListener("pointercancel", figPointerEnd);
 
 
   // ===== Firebase follow-up (Tamim, 2026-12-14/15) =====
@@ -1109,9 +1528,9 @@
     // (we need the user id so the bot knows whose question).
     var ok = !!(data && data.ctx && FIREBASE_CONFIG.apiKey &&
                 FIREBASE_CONFIG.projectId && telegramUser());
-    fuDockEl.hidden = !ok;
-    document.body.classList.toggle("has-fu-fab", ok);
+    fuFollowupOk = ok;
     if (!ok) closeFuPanel();
+    syncScrollChrome();
   }
   function openFuPanel(fromIcon) {
     // Selected text (Tamim, 2026-12-15): tapping the AI icon
@@ -1130,6 +1549,7 @@
     }
     fuFabEl.classList.add("open");
     fuDockEl.classList.add("panel-open");
+    syncScrollChrome();
     fuIconEl.setAttribute("aria-expanded", "true");
     if (typeof trSyncIcon === "function") trSyncIcon();
     setTimeout(function () { fuTextEl.focus(); }, 320);
@@ -1138,6 +1558,7 @@
     // Minimise back to the two floating icons (AI + crop).
     fuFabEl.classList.remove("open");
     fuDockEl.classList.remove("panel-open");
+    syncScrollChrome();
     fuIconEl.setAttribute("aria-expanded", "false");
     if (typeof trSyncIcon === "function") trSyncIcon();
     if (document.activeElement === fuTextEl) fuTextEl.blur();
@@ -1156,10 +1577,169 @@
   document.addEventListener("pointerdown", function (e) {
     if (!fuFabEl.classList.contains("open")) return;
     if (e.target.closest &&
-        e.target.closest("#fuDock,#cropOverlay,#cropBar,.table-overlay")) {
+        e.target.closest("#fuDock,#cropOverlay,#cropBar,.table-overlay,.fig-overlay,.jump-arrows")) {
       return;
     }
     closeFuPanel();
+  });
+
+
+  // ===== Scroll chrome (Tamim, 2026-12-15) =====
+  // Light scroll down -> glass PDF download icon beside the
+  // AI button + three small glass jump arrows (bottom-right,
+  // above the dock). Back at the top both hide; arrows also
+  // fade out after a few idle seconds and stay hidden while
+  // the AI panel / crop / figure viewer is open. Left arrow
+  // steps through AI messages, right arrow through my
+  // messages (first tap = last message, then each tap goes
+  // to the previous one, wrapping to the last), middle arrow
+  // toggles top/bottom with a flipping icon. Message arrows
+  // only appear when there is enough chat: left needs >=2 AI
+  // answers (or one long answer), right needs >=1 question,
+  // middle needs a significantly scrollable page.
+  var fuPdfBtnEl = document.getElementById("fuPdfBtn");
+  var jumpArrowsEl = document.getElementById("jumpArrows");
+  var jumpAiBtnEl = document.getElementById("jumpAiBtn");
+  var jumpTopBtnEl = document.getElementById("jumpTopBtn");
+  var jumpMineBtnEl = document.getElementById("jumpMineBtn");
+  var fuFollowupOk = false;
+  var arrowsIdle = true;
+  var arrowsTimer = null;
+  var jumpState = { ai: -1, mine: -1 };
+  var jumpHighlightTimer = null;
+
+  function jumpEligibility() {
+    var ai = fuThreadEl ? fuThreadEl.querySelectorAll(".fu-a") : [];
+    var mine = fuThreadEl ? fuThreadEl.querySelectorAll(".fu-q") : [];
+    var longAi = ai.length === 1 &&
+      ai[0].offsetHeight > window.innerHeight * 0.9;
+    return {
+      ai: ai.length >= 2 || longAi,
+      mine: mine.length >= 1,
+      middle: document.documentElement.scrollHeight >
+              window.innerHeight * 1.8
+    };
+  }
+  function syncScrollChrome() {
+    var y = window.scrollY || document.documentElement.scrollTop || 0;
+    var scrolled = y > 140;
+    fuPdfBtnEl.classList.toggle("show", scrolled);
+    fuDockEl.classList.toggle("no-fu", !fuFollowupOk);
+    fuDockEl.hidden = !(fuFollowupOk || scrolled);
+    document.body.classList.toggle("has-fu-fab",
+                                   fuFollowupOk || scrolled);
+    var elig = jumpEligibility();
+    jumpAiBtnEl.style.display = elig.ai ? "" : "none";
+    jumpMineBtnEl.style.display = elig.mine ? "" : "none";
+    jumpTopBtnEl.style.display = elig.middle ? "" : "none";
+    jumpAiBtnEl.disabled = !elig.ai;
+    jumpMineBtnEl.disabled = !elig.mine;
+    var cropEl = document.getElementById("cropOverlay");
+    var blocked = fuFabEl.classList.contains("open") ||
+      (cropEl && !cropEl.hidden) ||
+      (figOverlayEl && !figOverlayEl.hidden) ||
+      (tableOverlayEl && !tableOverlayEl.hidden);
+    var showArrows = scrolled && !arrowsIdle && !blocked &&
+      (elig.ai || elig.mine || elig.middle);
+    jumpArrowsEl.classList.toggle("show", showArrows);
+    jumpArrowsEl.setAttribute("aria-hidden",
+                              showArrows ? "false" : "true");
+    // Middle arrow flips: near the top it points down
+    // (go to bottom), otherwise up (go to top).
+    var nearTop = y < 420;
+    jumpTopBtnEl.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' +
+      (nearTop
+        ? '<path d="M12 5v14"/><path d="M5.5 12.5L12 19l6.5-6.5"/>'
+        : '<path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/>') +
+      "</svg>";
+    jumpTopBtnEl.setAttribute("aria-label",
+      nearTop ? "একদম নিচে যাও" : "একদম উপরে যাও");
+    jumpTopBtnEl.title = nearTop ? "একদম নিচে" : "একদম উপরে";
+  }
+  window.addEventListener("scroll", function () {
+    arrowsIdle = false;
+    syncScrollChrome();
+    if (arrowsTimer) clearTimeout(arrowsTimer);
+    arrowsTimer = setTimeout(function () {
+      arrowsIdle = true;
+      syncScrollChrome();
+    }, 2600);
+  }, { passive: true });
+  window.addEventListener("resize", syncScrollChrome);
+
+  function jumpHighlight(el) {
+    document.querySelectorAll(".jump-highlight").forEach(
+      function (x) { x.classList.remove("jump-highlight"); });
+    el.classList.add("jump-highlight");
+    if (jumpHighlightTimer) clearTimeout(jumpHighlightTimer);
+    jumpHighlightTimer = setTimeout(function () {
+      el.classList.remove("jump-highlight");
+    }, 1900);
+  }
+  function jumpToMessage(kind) {
+    var list = fuThreadEl.querySelectorAll(
+      kind === "ai" ? ".fu-a" : ".fu-q");
+    if (!list.length) return;
+    var idx = jumpState[kind];
+    if (idx < 0 || idx >= list.length) {
+      idx = list.length - 1;          // first tap: last message
+    } else {
+      idx = idx - 1;                  // then step to previous
+      if (idx < 0) idx = list.length - 1;   // wrap to last
+    }
+    jumpState[kind] = idx;
+    var el = list[idx];
+    try {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (e) { el.scrollIntoView(); }
+    jumpHighlight(el);
+    // Keep arrows visible a little longer after a jump.
+    arrowsIdle = false;
+    if (arrowsTimer) clearTimeout(arrowsTimer);
+    arrowsTimer = setTimeout(function () {
+      arrowsIdle = true;
+      syncScrollChrome();
+    }, 3200);
+  }
+  jumpAiBtnEl.addEventListener("click", function () {
+    jumpToMessage("ai");
+  });
+  jumpMineBtnEl.addEventListener("click", function () {
+    jumpToMessage("mine");
+  });
+  jumpTopBtnEl.addEventListener("click", function () {
+    var y = window.scrollY || 0;
+    if (y < 420) {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: "smooth" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+  fuPdfBtnEl.addEventListener("click", function () {
+    var btn = fuPdfBtnEl, oldHtml = btn.innerHTML;
+    downloadPdf(function (msg, done) {
+      btn.disabled = !done;
+      btn.title = msg;
+      btn.setAttribute("aria-label", msg);
+      if (done) {
+        btn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" ' +
+          'stroke="currentColor" stroke-width="2" ' +
+          'stroke-linecap="round" stroke-linejoin="round" ' +
+          'aria-hidden="true"><path d="M4.5 12.5L9.5 17.5' +
+          'L19.5 6.5"/></svg>';
+        setTimeout(function () {
+          btn.innerHTML = oldHtml;
+          btn.title = "PDF download";
+          btn.setAttribute("aria-label", "PDF download করো");
+        }, 2600);
+      }
+    });
   });
 
   function fsStr(v) { return { stringValue: String(v == null ? "" : v) }; }
@@ -1225,6 +1805,8 @@
     }
     div.appendChild(document.createTextNode(q));
     fuThreadEl.appendChild(div);
+    jumpState.mine = -1;
+    syncScrollChrome();
     fuScroll(div);
     return div;
   }
@@ -1289,6 +1871,7 @@
     // Same rendering pipeline as the main answer: tables get
     // scroll + Expand, KaTeX renders, equations fit.
     wrapTables(div);
+    fitSvgFigures(div);
     renderMath(div);
     fitDisplayEquations(div);
     updateTableHints(div);
@@ -1296,6 +1879,8 @@
       fitDisplayEquations(div);
       updateTableHints(div);
     }, 350);
+    jumpState.ai = -1;
+    syncScrollChrome();
     fuScroll(div);
     return div;
   }
@@ -1435,6 +2020,7 @@
       x: vw * 0.12, y: vh * 0.22, w: vw * 0.76, h: vh * 0.42 });
     cropPaint();
     cropOverlayEl.hidden = false;
+    syncScrollChrome();
     cropBarEl.hidden = false;
     cropHintEl.hidden = false;
     document.body.style.overflow = "hidden";
@@ -1442,6 +2028,7 @@
   }
   function closeCrop() {
     cropOverlayEl.hidden = true;
+    syncScrollChrome();
     cropBarEl.hidden = true;
     cropHintEl.hidden = true;
     cropDrag = null;
@@ -1899,6 +2486,7 @@
     contentEl.className = "content";
     contentEl.innerHTML = pages[pageIndex];
     wrapTables(contentEl);
+    fitSvgFigures(contentEl);
     renderMath(contentEl);
     fitDisplayEquations(contentEl);
     updateTableHints(contentEl);
@@ -1921,9 +2509,9 @@
   document.addEventListener("touchstart", function (e) {
     // Swiping inside a scrollable table/equation (or the expanded
     // table view) must scroll that, not change the page.
-    if (!tableOverlayEl.hidden ||
+    if (!tableOverlayEl.hidden || !figOverlayEl.hidden ||
         (e.target.closest &&
-         e.target.closest(".table-wrap,.eq-display,.fu-dock,.crop-overlay,textarea"))) {
+         e.target.closest(".table-wrap,.eq-display,.fu-dock,.crop-overlay,.fig-overlay,textarea"))) {
       touchX = null; return;
     }
     if (e.touches.length !== 1) { touchX = null; return; }
@@ -2134,17 +2722,21 @@
     printUndecorate = null;
   });
 
-  // PDF button (Tamim, 2026-12-13): one tap -> PDF on the device.
-  // Telegram's downloadFile needs an HTTPS URL and blob downloads
-  // do not save in the Android WebView, so inside Telegram the bot
-  // sends the PDF as a chat document (auto-downloaded by Telegram):
-  // keyboard launches use sendData; inline/group launches use a
-  // deep link. Outside Telegram, direct blob download.
-  document.getElementById("printBtn").addEventListener("click", async function () {
-    var btn = this, old = "PDF";
+  // PDF download (Tamim, 2026-12-13; floating icon beside
+  // the AI button on scroll, 2026-12-15): one shared flow
+  // for the top PDF button and the floating glass icon,
+  // conversation included. Telegram's downloadFile needs an
+  // HTTPS URL and blob downloads do not save in the Android
+  // WebView, so inside Telegram the bot sends the PDF as a
+  // chat document: keyboard launches use sendData;
+  // inline/group launches use a deep link. Outside Telegram,
+  // direct blob download. setStatus(msg, done) reports back.
+  var pdfBusy = false;
+  async function downloadPdf(setStatus) {
+    if (pdfBusy) return;
+    pdfBusy = true;
     var tg = (window.Telegram && Telegram.WebApp) || null;
     var inTelegram = !!(tg && tg.initData);
-    btn.disabled = true;
     try {
       // With a follow-up conversation on screen, the bot's
       // stored PDF would miss it (Tamim, 2026-12-15): build
@@ -2153,21 +2745,21 @@
       var withConversation = fuHasConversation();
       if (!withConversation && inTelegram && payloadData.pdf_id &&
           payloadData.launch === "keyboard" && tg.sendData) {
-        btn.textContent = "PDF পাঠানো হচ্ছে…";
+        setStatus("PDF পাঠানো হচ্ছে…", false);
         tg.sendData(JSON.stringify(
           { type: "eq_pdf", id: payloadData.pdf_id }));
-        btn.textContent = "PDF chat-এ যাচ্ছে ✓";
+        setStatus("PDF chat-এ যাচ্ছে ✓", true);
         return;
       }
       if (!withConversation && inTelegram && payloadData.pdf_id &&
           tg.openTelegramLink) {
-        btn.textContent = "PDF পাঠানো হচ্ছে…";
+        setStatus("PDF পাঠানো হচ্ছে…", false);
         tg.openTelegramLink("https://t.me/quantarix_ai_bot?start=eqpdf_" +
                             encodeURIComponent(payloadData.pdf_id));
-        btn.textContent = "chat-এ Start চাপলেই PDF আসবে";
+        setStatus("chat-এ Start চাপলেই PDF আসবে", true);
         return;
       }
-      btn.textContent = "PDF হচ্ছে…";
+      setStatus("PDF হচ্ছে…", false);
       var blob = await buildPdfBlob();
       var name = pdfFileName();
       var file = null;
@@ -2176,7 +2768,7 @@
       if (inTelegram && file && navigator.canShare &&
           navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: name });
-        btn.textContent = "PDF হয়েছে ✓";
+        setStatus("PDF হয়েছে ✓", true);
         return;
       }
       var url = URL.createObjectURL(blob);
@@ -2186,16 +2778,28 @@
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      btn.textContent = "PDF download হয়েছে ✓";
+      setStatus("PDF download হয়েছে ✓", true);
     } catch (e) {
       if (e && e.name === "AbortError") {
-        btn.textContent = old;
+        setStatus("PDF", true);
       } else {
-        btn.textContent = "PDF হয়নি, আবার চাপো";
+        setStatus("PDF হয়নি, আবার চাপো", true);
       }
+    } finally {
+      pdfBusy = false;
     }
-    setTimeout(function () { btn.disabled = false; btn.textContent = old; },
-               3000);
+  }
+  document.getElementById("printBtn").addEventListener("click", function () {
+    var btn = this;
+    btn.disabled = true;
+    downloadPdf(function (msg, done) {
+      btn.textContent = msg;
+      if (done) {
+        setTimeout(function () {
+          btn.disabled = false; btn.textContent = "PDF";
+        }, 3000);
+      }
+    });
   });
 })();
 </script>
