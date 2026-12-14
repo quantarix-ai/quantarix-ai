@@ -198,46 +198,40 @@
   }
   .pdf-capture figure svg { color: #111; }
   /* Figure viewer (Tamim, 2026-12-15): tap any figure ->
-     fullscreen figure-only view, pinch / double-tap / buttons
-     to zoom, drag to pan while zoomed. */
+     a NEW PAGE opens, gallery-style: only the figure, centred
+     at max size; all options in the top heading bar; NO figure
+     name/caption in this view. Pinch / double-tap / heading
+     buttons zoom, drag pans while zoomed. */
   .fig-overlay {
-    position: fixed; inset: 0; z-index: 65; display: grid;
-    place-items: center; padding: 12px;
-    background: rgba(0,0,0,.62);
+    position: fixed; inset: 0; z-index: 65;
+    background: var(--bg); color: var(--ink);
   }
   .fig-overlay[hidden] { display: none; }
   .fig-dialog {
-    background: var(--card); color: var(--ink); border-radius: 16px;
-    width: min(980px, 97vw); max-height: 94dvh;
+    background: var(--bg); color: var(--ink);
+    width: 100%; height: 100dvh;
     display: flex; flex-direction: column; overflow: hidden;
-    box-shadow: 0 10px 40px rgba(0,0,0,.4);
   }
   .fig-head {
-    display: flex; align-items: center; gap: 7px;
+    flex: none; display: flex; align-items: center; gap: 7px;
     padding: 10px 12px; border-bottom: 1px solid var(--border-soft);
-    font-weight: 700; font-size: 15px;
+    background: var(--card); font-weight: 700; font-size: 15px;
   }
-  .fig-head .fig-title { flex: 1; min-width: 0; }
+  .fig-head .fig-spacer { flex: 1; min-width: 0; }
   .fig-zoom-btn { min-width: 38px; padding: 5px 9px; }
   .fig-zoom-level { min-width: 58px; text-align: center; }
   .fig-stage {
-    overflow: hidden; touch-action: none; cursor: zoom-in;
-    display: grid; place-items: center;
-    padding: 14px; min-height: 220px; max-height: calc(94dvh - 130px);
+    flex: 1; overflow: hidden; touch-action: none; cursor: zoom-in;
+    display: grid; place-items: center; padding: 12px;
     -webkit-user-select: none; user-select: none;
   }
   .fig-stage.zoomed { cursor: grab; }
   .fig-stage.zoomed:active { cursor: grabbing; }
   .fig-zoom { transform-origin: center center; will-change: transform; }
   .fig-stage svg {
-    width: min(900px, calc(97vw - 52px));
-    max-height: calc(94dvh - 170px);
+    width: min(1200px, calc(100vw - 24px));
+    max-height: calc(100dvh - 90px);
   }
-  .fig-caption {
-    padding: 0 16px 14px; color: var(--muted);
-    font-size: 14.5px; line-height: 1.55; text-align: center;
-  }
-  .fig-caption:empty { display: none; }
   @media print { .fig-overlay { display: none; } }
   figcaption { margin-top: 7px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
   .eq-display {
@@ -893,25 +887,24 @@
   <button id="cropDone" type="button" aria-label="Done">✓</button>
 </div>
 
-<!-- Figure viewer (Tamim, 2026-12-15): tap any figure ->
-     fullscreen figure only, pinch/double-tap/buttons zoom,
-     drag to pan, caption below. -->
+<!-- Figure viewer (Tamim, 2026-12-15): tap any figure -> a
+     NEW PAGE opens, gallery-style, only the figure; options in
+     the top heading bar; no figure name/caption here. -->
 <div class="fig-overlay" id="figOverlay" hidden>
   <div class="fig-dialog" role="dialog" aria-modal="true" aria-label="Figure">
     <div class="fig-head">
-      <span class="fig-title">Figure</span>
+      <button id="figCloseBtn" type="button" aria-label="Back">←</button>
+      <span class="fig-spacer"></span>
       <button class="fig-zoom-btn" id="figZoomOut" type="button"
         aria-label="Zoom out">−</button>
       <button class="fig-zoom-btn fig-zoom-level" id="figZoomLevel"
         type="button" aria-label="Reset zoom">100%</button>
       <button class="fig-zoom-btn" id="figZoomIn" type="button"
         aria-label="Zoom in">+</button>
-      <button id="figCloseBtn" type="button" aria-label="Close">✕ Close</button>
     </div>
     <div class="fig-stage" id="figStage">
       <div class="fig-zoom" id="figZoom"></div>
     </div>
-    <div class="fig-caption" id="figCaption"></div>
   </div>
 </div>
 
@@ -1320,13 +1313,13 @@
   }
 
   // ===== Figure viewer (Tamim, 2026-12-15) =====
-  // Tap any figure -> fullscreen figure-only view with caption;
-  // pinch, double-tap and +/- buttons zoom, drag pans while
-  // zoomed; X / backdrop / Escape closes.
+  // Tap any figure -> a NEW PAGE opens, gallery-style: only the
+  // figure (no name/caption); options in the top heading bar;
+  // pinch, double-tap and heading +/- zoom, drag pans while
+  // zoomed; back arrow / Escape closes.
   var figOverlayEl = document.getElementById("figOverlay");
   var figStageEl = document.getElementById("figStage");
   var figZoomEl = document.getElementById("figZoom");
-  var figCaptionEl = document.getElementById("figCaption");
   var figLevelEl = document.getElementById("figZoomLevel");
   var figScale = 1, figTx = 0, figTy = 0, figReturnFocus = null;
   function figApply() {
@@ -1359,8 +1352,6 @@
     if (!svg) return;
     figZoomEl.innerHTML = "";
     figZoomEl.appendChild(svg.cloneNode(true));
-    var cap = figure.querySelector("figcaption");
-    figCaptionEl.textContent = cap ? cap.textContent.trim() : "";
     figScale = 1; figTx = 0; figTy = 0;
     figOverlayEl.hidden = false;
     document.body.style.overflow = "hidden";
