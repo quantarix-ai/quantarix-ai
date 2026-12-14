@@ -81,7 +81,12 @@
     color: #444; font-size: 14.5px; line-height: 1.6;
   }
   .status { color: #333; }
+  /* Pagination in normal document flow at the end of the
+     content (Tamim, 2026-12-14): NOT fixed/sticky at the
+     bottom, so it never eats screen space — scroll to the
+     end of the page to reach Previous/Next/number buttons. */
   .pager {
+    position: static;
     margin-top: 20px; padding-top: 14px; border-top: 1px solid #e3e3e3;
     display: flex; flex-wrap: wrap; align-items: center;
     justify-content: center; gap: 6px;
