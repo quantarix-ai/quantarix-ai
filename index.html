@@ -2508,6 +2508,34 @@
     jumpState.ai = -1;
     syncScrollChrome();
     if (!noScroll) fuScroll(div);
+    // Reply reveal animation (Tamim, 2026-12-15): the answer
+    // arrives block by block — soft rise + fade, like it is
+    // being written — instead of everything at once. Tables,
+    // figures and maths stay intact as whole blocks. Restored
+    // answers (noScroll) and reduced-motion stay still.
+    if (!noScroll && !window.matchMedia(
+        "(prefers-reduced-motion: reduce)").matches) {
+      var blocks = [];
+      Array.prototype.forEach.call(body.children, function (el) {
+        if (el.tagName === "UL" || el.tagName === "OL") {
+          Array.prototype.forEach.call(el.children,
+            function (li) { blocks.push(li); });
+        } else { blocks.push(el); }
+      });
+      var srcEl = div.querySelector(".fu-a-source");
+      if (srcEl) blocks.push(srcEl);
+      var stagger = Math.min(110, 1400 / Math.max(1, blocks.length));
+      blocks.forEach(function (el, i) {
+        el.animate([
+          { opacity: 0, transform: "translateY(10px)",
+            filter: "blur(3px)" },
+          { opacity: 1, transform: "translateY(0)",
+            filter: "blur(0)" }
+        ], { duration: 520, delay: i * stagger,
+             easing: "cubic-bezier(.22,.8,.32,1)",
+             fill: "backwards" });
+      });
+    }
     return div;
   }
 
