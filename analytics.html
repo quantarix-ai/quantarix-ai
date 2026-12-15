@@ -32,7 +32,7 @@
 <div class="node"><div class="ic">📗</div><div><div class="t">Sheet</div><div class="d">dashboard copy</div></div></div></div>
 <div class="pipe"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
 <div class="node"><div class="ic">📊</div><div><div class="t">Looker Studio</div><div class="d">chart · filter · batch</div></div><div class="num" id="clarify">–<small>clarify</small></div></div>
-<div class="grid" id="cards"></div>
+<div class="grid" id="cards"></div><div id="explorer"></div>
 <div id="updated">loading…</div></div>
 <script>
 const API_KEY="AIzaSyCvZDw3pBX8ZIRPVOTCPBIPB2l4VblI8Zo";
@@ -53,8 +53,10 @@ async function load(){
    ["গড় confidence",((get("avg_confidence")||0)*100).toFixed(0)+"%"],
    ["সবচেয়ে বেশি intent",Object.entries(get("intents")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"],
    ["সবচেয়ে বেশি topic",Object.entries(get("topics")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"],
-   ["সুর",Object.entries(get("tones")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"]];
+   ["সুর",Object.entries(get("tones")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"],["Library file",get("library_files_total")],["আজ যোগ file",get("library_files_added_today")],["OCR file",get("ocr_files_total")],["মোট chunk",get("chunks_total")],["আজ নতুন chunk",get("chunks_created_today")],["আজ output",get("outputs_today")],["API call",get("api_calls_total")],["কালকের forecast",Math.round(get("forecast_next_day_messages")||0)]];
   document.getElementById("cards").innerHTML=cards.map(c=>`<div class="card"><b>${c[1]}</b><span>${c[0]}</span></div>`).join("");
+  const secs=[["Intent","intents"],["Topic","topics"],["Course","courses"],["Teacher","teachers"],["সুর (tone)","tones"],["ঘণ্টা অনুযায়ী","hours"],["বার অনুযায়ী","weekdays"],["ভাষা","languages"],["Chat type","chat_types"],["Funnel","funnel"],["Cohort","cohorts"],["Topic transition","topic_transitions"],["File type","file_types"],["Feature চাওয়া","feature_wanted"],["Feature না চাওয়া","feature_unwanted"],["খুঁজে না পাওয়া topic","low_confidence_topics"],["Model","models"],["Model failure","model_failures"],["Health","health"],["Confidence","confidence_buckets"],["Exam type","exam_types"],["Book","books"],["Format","formats"],["Flag","flags"]];
+  document.getElementById("explorer").innerHTML=secs.map(([t,k])=>{const m=get(k)||{};const rows=Object.entries(m).sort((a,b)=>b[1]-a[1]);if(!rows.length)return "";const mx=rows[0][1]||1;return `<div class="card" style="margin-top:12px"><b style="font-size:15px">${t}</b>`+rows.map(r=>`<div style="margin-top:6px;font-size:13px">${r[0]} <span style="float:right;color:#6ee7ff;font-weight:700">${r[1]}</span><div style="height:6px;background:#24305c;border-radius:3px;margin-top:2px"><div style="height:6px;width:${Math.max(4,r[1]/mx*100)}%;background:#6ee7ff;border-radius:3px"></div></div></div>`).join("")+"</div>"}).join("");
   document.getElementById("updated").textContent="শেষ update: "+new Date().toLocaleTimeString("bn-BD",{timeZone:"Asia/Dhaka"});
  }catch(e){document.getElementById("updated").textContent="data আসছে…"}
 }
