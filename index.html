@@ -2638,6 +2638,17 @@
     askFollowup(q, false, imageB64, selectedText);
   }
   fuSendEl.addEventListener("click", sendFollowup);
+  // Desktop: Enter sends, Shift+Enter newline. Mobile
+  // unchanged — Enter stays newline (Tamim, 2026-12-15).
+  fuTextEl.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    var desktop = window.matchMedia(
+      "(hover: hover) and (pointer: fine)").matches &&
+      window.innerWidth > 820;
+    if (!desktop) return;
+    e.preventDefault();
+    sendFollowup();
+  });
 
   // ===== Crop-to-ask (Tamim, 2026-12-15) =====
   // Small box icon beside the AI icon -> crop mode over the
