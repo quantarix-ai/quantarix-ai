@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantarix Live Data Flow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#eef2ff;padding:18px}
+.wrap{max-width:520px;margin:auto}h1{font-size:22px;margin:0}.sub{color:#9fb0d8;font-size:13px;margin:6px 0 18px}
+.node{background:#151d38;border:1px solid #2a3866;border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:center;transition:transform .4s}
+.node:hover{transform:scale(1.02)}.ic{font-size:30px}.t{font-weight:800}.d{color:#9fb0d8;font-size:12px}
+.num{margin-left:auto;font-size:24px;font-weight:900;color:#6ee7ff;text-align:right}.num small{display:block;font-size:10px;color:#9fb0d8}
+.pipe{width:5px;height:42px;margin:0 auto;background:linear-gradient(#6ee7ff,transparent);position:relative;border-radius:3px}
+.dot{position:absolute;left:50%;width:11px;height:11px;border-radius:50%;background:#6ee7ff;transform:translateX(-50%);animation:fall 1.8s linear infinite;box-shadow:0 0 12px #6ee7ff}
+.dot:nth-child(2){animation-delay:.6s}.dot:nth-child(3){animation-delay:1.2s}
+@keyframes fall{0%{top:-4px;opacity:0}25%{opacity:1}100%{top:36px;opacity:0}}
+.split{display:flex;gap:12px}.split .node{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.card{background:#151d38;border:1px solid #2a3866;border-radius:14px;padding:12px}.card b{font-size:20px;color:#6ee7ff}
+.card span{display:block;color:#9fb0d8;font-size:12px;margin-top:2px}
+#updated{text-align:center;color:#9fb0d8;font-size:12px;margin-top:16px}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#34d399;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.3}}
+</style></head><body><div class="wrap">
+<h1><span class="live"></span> Quantarix Live Data Flow</h1>
+<div class="sub">প্রতীকী চিত্র, আসল data · প্রতি ৫ সেকেন্ডে refresh · <span id="date"></span></div>
+<div class="node"><div class="ic">🧑‍🎓</div><div><div class="t">User</div><div class="d">Telegram / Quant View</div></div><div class="num" id="messages">–<small>message</small></div></div>
+<div class="pipe"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+<div class="node"><div class="ic">🤖</div><div><div class="t">Quantarix AI Bot</div><div class="d">AI অর্থ বোঝে · intent · topic · tone</div></div><div class="num" id="quantview">–<small>Quant View</small></div></div>
+<div class="pipe"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+<div class="node"><div class="ic">🗄️</div><div><div class="t">Firestore (NoSQL)</div><div class="d">মূল database · ৫ সেকেন্ডে sync</div></div><div class="num" id="users">–<small>active user</small></div></div>
+<div class="pipe"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+<div class="split"><div class="node"><div class="ic">🧮</div><div><div class="t">BigQuery</div><div class="d">SQL table</div></div></div>
+<div class="node"><div class="ic">📗</div><div><div class="t">Sheet</div><div class="d">dashboard copy</div></div></div></div>
+<div class="pipe"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+<div class="node"><div class="ic">📊</div><div><div class="t">Looker Studio</div><div class="d">chart · filter · batch</div></div><div class="num" id="clarify">–<small>clarify</small></div></div>
+<div class="grid" id="cards"></div>
+<div id="updated">loading…</div></div>
+<script>
+const API_KEY="AIzaSyCvZDw3pBX8ZIRPVOTCPBIPB2l4VblI8Zo";
+function val(f){if(!f)return 0;if(f.integerValue!==undefined)return +f.integerValue;if(f.doubleValue!==undefined)return +f.doubleValue;if(f.stringValue!==undefined)return f.stringValue;if(f.mapValue){let o={};for(let k in f.mapValue.fields)o[k]=val(f.mapValue.fields[k]);return o}return 0}
+async function load(){
+ const now=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Dhaka"}));
+ const date=now.toISOString().slice(0,10);
+ document.getElementById("date").textContent=date;
+ try{
+  const url=`https://firestore.googleapis.com/v1/projects/quantarix-ai/databases/(default)/documents/bot_analytics_public/${date}_Quantarix-17?key=${API_KEY}`;
+  const r=await fetch(url); const j=await r.json(); const f=j.fields||{};
+  const get=k=>val(f[k]);
+  document.getElementById("messages").firstChild.textContent=get("messages");
+  document.getElementById("quantview").firstChild.textContent=get("quant_view");
+  document.getElementById("users").firstChild.textContent=get("active_users");
+  document.getElementById("clarify").firstChild.textContent=get("clarify");
+  const cards=[["PDF",get("pdf")],["Question",get("questions")],["File",get("files")],["নতুন user",get("new_users")||0],
+   ["গড় confidence",((get("avg_confidence")||0)*100).toFixed(0)+"%"],
+   ["সবচেয়ে বেশি intent",Object.entries(get("intents")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"],
+   ["সবচেয়ে বেশি topic",Object.entries(get("topics")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"],
+   ["সুর",Object.entries(get("tones")||{}).sort((a,b)=>b[1]-a[1])[0]?.join(" · ")||"–"]];
+  document.getElementById("cards").innerHTML=cards.map(c=>`<div class="card"><b>${c[1]}</b><span>${c[0]}</span></div>`).join("");
+  document.getElementById("updated").textContent="শেষ update: "+new Date().toLocaleTimeString("bn-BD",{timeZone:"Asia/Dhaka"});
+ }catch(e){document.getElementById("updated").textContent="data আসছে…"}
+}
+load();setInterval(load,5000);
+</script></body></html>
