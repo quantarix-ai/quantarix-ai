@@ -2369,8 +2369,8 @@
       username: fsStr(user.username || ""),
       question: fsStr(question),
       context_id: fsStr(payloadData.ctx || ""),
-      context_title: fsStr(payloadData.title || ""),
-      context_source: fsStr(payloadData.source || ""),
+      context_title: fsStr(String(payloadData.title || "").slice(0, 300)),
+      context_source: fsStr(String(payloadData.source || "").slice(0, 500)),
       chat_id: { integerValue: String(user.id) },
       created_at: { timestampValue: new Date().toISOString() },
       status: fsStr("new")
