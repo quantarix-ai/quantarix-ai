@@ -527,6 +527,31 @@
     margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--border-soft);
     color: var(--muted); font-size: 14.5px; line-height: 1.6;
   }
+  /* Long Source collapses to 2 lines with …see more / see
+     less (Tamim, 2026-12-17) so it never looks cluttered.
+     Applies to the main Source and follow-up answer Sources.
+     PDF/print always shows the full Source, no toggle. */
+  .src-text {
+    display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .src-expanded .src-text {
+    display: block; -webkit-line-clamp: unset; line-clamp: unset;
+    overflow: visible;
+  }
+  .src-toggle {
+    appearance: none; border: 0; background: none; padding: 2px 0 0;
+    color: var(--ink); font: inherit; font-size: .95em; font-weight: 700;
+    line-height: 1.5; cursor: pointer; text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .src-toggle[hidden] { display: none; }
+  .pdf-capture .src-text {
+    display: block; -webkit-line-clamp: unset; line-clamp: unset;
+    overflow: visible;
+  }
+  .pdf-capture .src-toggle { display: none !important; }
   .status { color: var(--muted); }
   /* Pagination in normal document flow at the end of the
      content (Tamim, 2026-12-14): NOT fixed/sticky at the
@@ -1059,6 +1084,11 @@
       color: #111; font-size: 13px; line-height: 1.55;
       break-inside: avoid; page-break-inside: avoid;
     }
+    .src-text {
+      display: block; -webkit-line-clamp: unset; line-clamp: unset;
+      overflow: visible;
+    }
+    .src-toggle { display: none !important; }
   }
 
   .error { border-color: var(--ink); }
@@ -1312,6 +1342,59 @@
   var pages = [];
   var pageIndex = 0;
   var pagerEl = document.getElementById("pager");
+
+  // Long Source: 2 lines + "…see more", tap expands to full
+  // with "see less" (Tamim, 2026-12-17). Short Sources (<=2
+  // lines at the current width) get no toggle at all. The
+  // check re-runs on resize, so rotating / widening the view
+  // can reveal or hide the toggle correctly; an expanded
+  // Source stays expanded.
+  var srcCollapsibles = [];
+  function setCollapsibleSource(el, text) {
+    el.textContent = "";
+    el.classList.remove("src-expanded");
+    var span = document.createElement("span");
+    span.className = "src-text";
+    span.textContent = text;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "src-toggle";
+    btn.hidden = true;
+    btn.textContent = "\u2026see more";
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var open = el.classList.toggle("src-expanded");
+      btn.textContent = open ? "see less" : "\u2026see more";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    el.appendChild(span);
+    el.appendChild(btn);
+    var rec = { el: el, span: span, btn: btn };
+    srcCollapsibles.push(rec);
+    checkCollapsibleSource(rec);
+    requestAnimationFrame(function () {
+      checkCollapsibleSource(rec);
+    });
+    setTimeout(function () { checkCollapsibleSource(rec); }, 350);
+  }
+  function checkCollapsibleSource(rec) {
+    if (!rec.el.isConnected || rec.el.hidden) return;
+    if (rec.el.classList.contains("src-expanded")) {
+      rec.btn.hidden = false;
+      return;
+    }
+    // Clamped to 2 lines: scrollHeight exceeds the visible
+    // height only when more than 2 lines of text exist.
+    var over = rec.span.scrollHeight > rec.span.clientHeight + 2;
+    rec.btn.hidden = !over;
+  }
+  var srcResizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(srcResizeTimer);
+    srcResizeTimer = setTimeout(function () {
+      srcCollapsibles.forEach(checkCollapsibleSource);
+    }, 150);
+  });
 
   if (window.Telegram && Telegram.WebApp) {
     try {
@@ -2950,7 +3033,7 @@
     if (src) {
       var s = document.createElement("div");
       s.className = "fu-a-source";
-      s.textContent = "Source: " + src;
+      setCollapsibleSource(s, "Source: " + src);
       div.appendChild(s);
     }
     if (typingEl && typingEl.parentNode) {
@@ -3563,7 +3646,8 @@
 
     if (data.source) {
       sourceEl.hidden = false;
-      sourceEl.textContent = "Source: " + String(data.source);
+      setCollapsibleSource(sourceEl,
+        "Source: " + String(data.source));
     }
 
     var allText = pages.map(function (h) {
