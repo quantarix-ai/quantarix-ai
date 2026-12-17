@@ -1897,25 +1897,55 @@
   // written with NO delimiters ("\gamma_1 = \frac{\mu_3}
   // {\mu_2^{3/2}}") never reached KaTeX and showed raw/red.
   // Wrap bare runs here too, so even old payloads render.
-  var BARE_LATEX_CMDS = "alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|frac|dfrac|tfrac|sqrt|sum|prod|int|iint|oint|lim|infty|sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|log|ln|exp|max|min|sup|inf|det|tr|dim|ker|arg|deg|gcd|Pr|leq|geq|neq|approx|equiv|propto|sim|times|cdot|cdots|ldots|dots|pm|mp|div|cup|cap|subset|supset|subseteq|in|notin|emptyset|forall|exists|nabla|partial|to|rightarrow|leftarrow|Rightarrow|Leftarrow|Leftrightarrow|mapsto|implies|left|right|big|Big|bigg|Bigg|langle|rangle|lfloor|rfloor|lceil|rceil|vert|Vert|mid|parallel|perp|angle|triangle|bar|hat|vec|dot|ddot|tilde|overline|underline|overbrace|underbrace|binom|choose|text|mathrm|mathbf|mathit|mathbb|mathcal|mathfrak|operatorname|displaystyle|quad|qquad|begin|end|bmod|pmod|mod|prime|circ|simeq|cong|asymp|ll|gg|prec|succ|models|vdash|bot|top|aleph|hbar|ell|Re|Im|wp";
+  var BARE_LATEX_CMDS = "alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|frac|dfrac|tfrac|sqrt|sum|prod|int|iint|oint|lim|infty|sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|log|ln|exp|max|min|sup|inf|det|tr|dim|ker|arg|deg|gcd|Pr|leq|geq|neq|approx|equiv|propto|sim|times|cdot|cdots|ldots|dots|pm|mp|div|cup|cap|subset|supset|subseteq|supseteq|setminus|le|ge|ne|in|notin|emptyset|forall|exists|nabla|partial|to|rightarrow|leftarrow|Rightarrow|Leftarrow|Leftrightarrow|mapsto|implies|left|right|big|Big|bigg|Bigg|langle|rangle|lfloor|rfloor|lceil|rceil|vert|Vert|mid|parallel|perp|angle|triangle|bar|hat|vec|dot|ddot|tilde|overline|underline|overbrace|underbrace|binom|choose|text|mathrm|mathbf|mathit|mathbb|mathcal|mathfrak|operatorname|displaystyle|quad|qquad|begin|end|bmod|pmod|mod|prime|circ|simeq|cong|asymp|ll|gg|prec|succ|models|vdash|bot|top|aleph|hbar|ell|Re|Im|wp";
   function repairTex(tex) {
     tex = String(tex || "").trim();
-    if (tex.indexOf("\\begin") < 0) tex = tex.replace(/\\\\(?=[A-Za-z])/g, "\\");
-    var out = "", depth = 0;
+    if (tex.indexOf("\\begin") < 0) {
+      tex = tex.replace(/\\\\(?=[A-Za-z])/g, "\\")
+        .split("\\\\}").join("\\}").split("\\\\{").join("\\{")
+        .replace(/\\\\\s*$/, "");
+    }
+    // Mixed Unicode from PDF text layer + broken not-in.
+    tex = tex.replace(/\u2208\s*\//g, "\u2209")
+      .replace(/\\in\s*\//g, "\\notin ")
+      .split("\u2223").join(" \\mid ").split("\u2216").join(" \\setminus ")
+      .split("\u2208").join(" \\in ").split("\u2209").join(" \\notin ")
+      .split("\u222a").join(" \\cup ").split("\u2229").join(" \\cap ")
+      .replace(/\\\}(\s*\\mid\b[^}]*\\\})/, "$1");
+    // Escaped braces \\{ \\} are literal set braces, not
+    // grouping: "\\{x}" made KaTeX throw and the equation
+    // showed raw (Tamim screenshot, 2026-12-17).
+    var out = "", depth = 0, setDepth = 0;
     for (var i = 0; i < tex.length; i++) {
-      var ch = tex[i];
-      if (ch === "{") { depth++; out += ch; }
-      else if (ch === "}") { if (depth > 0) { depth--; out += ch; } }
-      else out += ch;
+      var two = tex.slice(i, i + 2), ch = tex[i];
+      if (two === "\\{") { setDepth++; out += two; i++; continue; }
+      if (two === "\\}") { setDepth = Math.max(0, setDepth - 1); out += two; i++; continue; }
+      if (ch === "{") {
+        var prev = out.replace(/\s+$/, ""), rest = tex.slice(i + 1);
+        var close = rest.indexOf("}"), inner = close >= 0 ? rest.slice(0, close) : rest;
+        if ((!prev || "=(,".indexOf(prev.slice(-1)) >= 0) &&
+            (inner.indexOf("|") >= 0 || inner.indexOf("\\mid") >= 0 || inner.indexOf("\\in") >= 0)) {
+          setDepth++; out += "\\{";
+        } else { depth++; out += ch; }
+      } else if (ch === "}") {
+        if (depth > 0) { depth--; out += ch; }
+        else if (setDepth > 0) {
+          var rest2 = tex.slice(i + 1);
+          if (rest2.indexOf("\\}") < 0 && !/[|][^}]*\}/.test(rest2)) {
+            setDepth--; out += "\\}";
+          } // else stray plain }, real set close comes later
+        }
+      } else out += ch;
     }
     while (depth-- > 0) out += "}";
-    return out.trim();
+    while (setDepth-- > 0) out += "\\}";
+    return out.replace(/\s+/g, " ").trim();
   }
   function wrapBareLatex(text) {
     if (!text || text.indexOf("\\") < 0) return text;
-    var token = "(?:\\\\(?:" + BARE_LATEX_CMDS + ")(?![A-Za-z])|\\{[^{}]*\\}|[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+)|[=+\\-*/<>()\\[\\]{}|!':&]|\\d+(?:\\.\\d+)?|[A-Za-z](?![A-Za-z])|\\s+(?=[=+\\-*/<>\\\\])|\\s+(?=[A-Za-z](?![A-Za-z])\\s*(?:[=+\\-*/<>_^]|$)))";
+    var token = "(?:\\\\(?:\\{|\\}|\\||,|;|:|!|%|$|#|&|_)|\\\\(?:" + BARE_LATEX_CMDS + ")(?![A-Za-z])|\\{[^{}]*\\}|[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+)|[=+\\-*/<>()\\[\\]{}|!':&]|\\d+(?:\\.\\d+)?|[A-Za-z](?![A-Za-z])|\\s+(?=[=+\\-*/<>\\\\])|\\s+(?=[A-Za-z](?![A-Za-z])\\s*(?:[=+\\-*/<>_^]|$)))";
     var runRe = new RegExp(
-      "(?:[A-Za-z0-9]+(?:[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+))?\\s*(?:=|\\+|-|\\*|\\/|<>|<|>)\\s*)?" +
+      "(?:[A-Za-z0-9]+(?:[_^](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+))?\\s*(?:=|\\+|-|\\*|\\/|<>|<|>)\\s*|[A-Za-z](?:\\^c|')?\\s+)?" +
       "\\\\(?:" + BARE_LATEX_CMDS + ")(?![A-Za-z])(?:" + token + ")*", "g");
     // Protect already-delimited maths; wrap only the rest.
     return text.split(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$)/g)
