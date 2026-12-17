@@ -285,6 +285,14 @@
   html[data-theme="dark"] .fig-stage svg text[fill="#111827"] {
     stroke: rgba(255,255,255,.45); stroke-width: 3px;
     paint-order: stroke; stroke-linejoin: round; }
+  /* Venn region labels sit ON the brightened fill in dark:
+     deepen their own colour family for contrast. */
+  html[data-theme="dark"] figure svg text[fill="#155e75"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#155e75"] { fill: #042f3e; }
+  html[data-theme="dark"] figure svg text[fill="#9d174d"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#9d174d"] { fill: #500724; }
+  html[data-theme="dark"] figure svg text[fill="#5b21b6"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#5b21b6"] { fill: #4c1d95; }
   html[data-theme="dark"] figure svg :not(text)[fill="#111827"],
   html[data-theme="dark"] .fig-stage svg :not(text)[fill="#111827"]
     { fill: #4b5563; }
@@ -376,6 +384,9 @@
   html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.2"] { fill-opacity: 0.2; }
   html[data-theme="dark"] .pdf-capture figure svg text[fill="#111827"]
     { stroke: none; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#155e75"] { fill: #155e75; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#9d174d"] { fill: #9d174d; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#5b21b6"] { fill: #5b21b6; }
   html[data-theme="dark"] .pdf-capture figure svg :not(text)[fill="#111827"]
     { fill: #111827; }
   html[data-theme="dark"] .pdf-capture figure svg [stroke="#111827"]
@@ -2046,6 +2057,12 @@
           rects.forEach(function (r) {
             var rx = +r.getAttribute("x") || 0, ry = +r.getAttribute("y") || 0;
             var rw = +r.getAttribute("width"), rh = +r.getAttribute("height");
+            // A tall rect is a container/region (sample-space
+            // frame, hypothesis area), NOT a label box: every
+            // label inside it must keep its own place. Centring
+            // them all on the container stacked Venn A and B
+            // onto the ∩ ("ABB", Tamim 2026-12-17 12:55).
+            if (rh > 0.35 * vb[3]) return;
             if (centre >= rx - 6 && centre <= rx + rw + 6 &&
                 y >= ry - 4 && y <= ry + rh + 8 &&
                 (!box || rw * rh < (+box.getAttribute("width")) *
