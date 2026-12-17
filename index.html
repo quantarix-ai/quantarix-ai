@@ -524,7 +524,7 @@
     flex: 1; width: 100%; min-height: 0; resize: none;
     font: inherit; font-size: 16px; color: var(--ink);
     background: var(--glass-bg); border: 1px solid var(--glass-edge);
-    border-radius: 12px; padding: 9px 46px 9px 11px; outline: none;
+    border-radius: 12px; padding: 9px 46px 9px 46px; outline: none;
   }
   .fu-send-icon {
     position: absolute; right: 6px; bottom: 6px;
@@ -534,6 +534,16 @@
   }
   .fu-send-icon svg { width: 19px; height: 19px; display: block; }
   .fu-send-icon:active { background: var(--btn-active); }
+  /* Attach inside the textbox (Tamim, 2026-12-17): paperclip
+     at the left inside the box, send stays at the right. */
+  .fu-attach-icon {
+    position: absolute; left: 6px; bottom: 6px;
+    width: 34px; height: 34px; padding: 0; border: 0;
+    border-radius: 50%; background: transparent; color: var(--ink);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .fu-attach-icon svg { width: 19px; height: 19px; display: block; }
+  .fu-attach-icon:active { background: var(--btn-active); }
   .fu-send-icon:disabled { opacity: .35; cursor: default; }
   .fu-row { display: flex; align-items: center; gap: 10px; }
   .fu-row:has(.fu-status:empty) { display: none; }
@@ -849,7 +859,20 @@
       <button class="fu-thumb-x" id="fuThumbX" type="button"
         aria-label="Crop সরাও">✕</button>
     </div>
+    <div class="fu-thumb" id="fuFileChip">
+      <span class="fu-thumb-label" id="fuFileName"></span>
+      <button class="fu-thumb-x" id="fuFileX" type="button"
+        aria-label="File সরাও">✕</button>
+    </div>
     <div class="fu-input-wrap">
+      <button class="fu-attach-icon" id="fuAttach" type="button"
+        aria-label="File যোগ করো">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.85 1.85 0 0 1-2.6-2.6L14 9.2"/></svg>
+      </button>
+      <input type="file" id="fuFile" hidden
+        accept="image/*,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.pptx">
       <textarea id="fuText" maxlength="1000"
         placeholder="প্রশ্ন লেখো…"></textarea>
       <button class="fu-send-icon" id="fuSend" type="button"
@@ -1961,11 +1984,20 @@
   var fuQuoteEl = document.getElementById("fuQuote");
   var fuQuoteTextEl = document.getElementById("fuQuoteText");
   var fuQuoteXEl = document.getElementById("fuQuoteX");
+  var fuAttachEl = document.getElementById("fuAttach");
+  var fuFileEl = document.getElementById("fuFile");
+  var fuFileChipEl = document.getElementById("fuFileChip");
+  var fuFileNameEl = document.getElementById("fuFileName");
+  var fuFileXEl = document.getElementById("fuFileX");
   var fuBusy = false;
   // Cropped image waiting in the panel (base64 JPEG, no prefix).
   var fuCropB64 = "";
   // Selected text waiting in the panel as a quote chip.
   var fuSelectedText = "";
+  // Attached file waiting in the panel (Tamim, 2026-12-17):
+  // {name, mime, b64} for documents; images go through the
+  // existing crop image path (fuCropB64).
+  var fuFile = null;
 
   // Thread persistence (Tamim, 2026-12-15): leaving Quant View
   // used to lose the whole AI conversation — it lived only in
@@ -2118,7 +2150,9 @@
     fuQuoteEl.classList.toggle("show", !!fuSelectedText);
     fuQuoteTextEl.textContent = fuSelectedText.length > 220
       ? fuSelectedText.slice(0, 220) + "…" : fuSelectedText;
-    fuFabEl.classList.toggle("has-thumb", !!fuCropB64);
+    fuFileChipEl.classList.toggle("show", !!fuFile);
+    if (fuFile) fuFileNameEl.textContent = "📎 " + fuFile.name;
+    fuFabEl.classList.toggle("has-thumb", !!fuCropB64 || !!fuFile);
     fuFabEl.classList.toggle("has-quote", !!fuSelectedText);
   }
   fuThumbXEl.addEventListener("click", function () {
@@ -2128,6 +2162,72 @@
   fuQuoteXEl.addEventListener("click", function () {
     fuSelectedText = "";
     fuSyncChips();
+  });
+  fuFileXEl.addEventListener("click", function () {
+    fuFile = null;
+    fuSyncChips();
+  });
+  // Attach a file from inside the textbox: images are
+  // compressed to JPEG (existing vision path); documents
+  // ride as base64 in the same Firestore follow-up doc
+  // (cap fits the 1MB doc limit).
+  fuAttachEl.addEventListener("click", function () {
+    fuFileEl.click();
+  });
+  fuFileEl.addEventListener("change", function () {
+    var f = fuFileEl.files && fuFileEl.files[0];
+    fuFileEl.value = "";
+    if (!f) return;
+    if (/^image\//.test(f.type || "")) {
+      var url = URL.createObjectURL(f);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(img.width * scale));
+          cv.height = Math.max(1, Math.round(img.height * scale));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          var b64 = cv.toDataURL("image/jpeg", 0.85).split(",")[1] || "";
+          if (b64.length > 900000) {
+            b64 = cv.toDataURL("image/jpeg", 0.6).split(",")[1] || "";
+          }
+          if (!b64 || b64.length > 900000) {
+            fuStatusEl.textContent = "ছবিটা বেশি বড় — ছোট ছবি দাও।";
+            return;
+          }
+          fuCropB64 = b64;
+          fuFile = null;
+          fuSyncChips();
+        } finally { URL.revokeObjectURL(url); }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        fuStatusEl.textContent = "ছবিটা পড়া যায়নি।";
+      };
+      img.src = url;
+      return;
+    }
+    if (f.size > 650000) {
+      fuStatusEl.textContent =
+        "File-টা বেশি বড় (সর্বোচ্চ প্রায় 650KB) — ছোট file দাও।";
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var b64 = String(reader.result || "").split(",")[1] || "";
+      if (!b64 || b64.length > 900000) {
+        fuStatusEl.textContent = "File-টা বেশি বড় — ছোট file দাও।";
+        return;
+      }
+      fuFile = { name: String(f.name || "file").slice(0, 120),
+                 mime: String(f.type || "").slice(0, 100), b64: b64 };
+      fuSyncChips();
+    };
+    reader.onerror = function () {
+      fuStatusEl.textContent = "File-টা পড়া যায়নি।";
+    };
+    reader.readAsDataURL(f);
   });
   var FU_POLL_MS = 2500;
   var FU_TIMEOUT_MS = 180000;
@@ -2363,7 +2463,7 @@
   });
 
   function fsStr(v) { return { stringValue: String(v == null ? "" : v) }; }
-  function followupDoc(user, question, imageB64, selectedText, mode) {
+  function followupDoc(user, question, imageB64, selectedText, mode, file) {
     var fields = {
       user_id: { integerValue: String(user.id) },
       username: fsStr(user.username || ""),
@@ -2382,6 +2482,11 @@
       fields.selected_text = fsStr(selectedText.slice(0, 2000));
     }
     if (mode) fields.mode = fsStr(mode);
+    if (file && file.b64) {
+      fields.file_name = fsStr(file.name || "file");
+      fields.file_mime = fsStr(file.mime || "");
+      fields.file_b64 = fsStr(file.b64);
+    }
     return { fields: fields };
   }
   function fsBase() {
@@ -2591,7 +2696,7 @@
       "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।", imageB64, selectedText, entry);
   }
 
-  async function askFollowup(q, isRetry, imageB64, selectedText, entry) {
+  async function askFollowup(q, isRetry, imageB64, selectedText, entry, file) {
     var user = telegramUser();
     if (!user) {
       fuStatusEl.textContent =
@@ -2624,7 +2729,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
-            followupDoc(user, q.slice(0, 1000), imageB64, selectedText))
+            followupDoc(user, q.slice(0, 1000), imageB64, selectedText, null, file))
         });
       if (!res.ok) throw new Error("firestore " + res.status);
       var created = await res.json();
@@ -2645,11 +2750,12 @@
   async function sendFollowup() {
     var q = (fuTextEl.value || "").trim();
     // Question is optional with a crop / selected text attached.
-    if (!q && !fuCropB64 && !fuSelectedText) {
+    if (!q && !fuCropB64 && !fuSelectedText && !fuFile) {
       fuStatusEl.textContent = "আগে প্রশ্নটা লেখো।"; return;
     }
     if (!q) {
-      q = fuCropB64 ? "এই crop করা অংশটা বুঝিয়ে দাও।"
+      q = fuFile ? "এই file-টা পড়ে বুঝিয়ে দাও।"
+        : fuCropB64 ? "এই crop করা অংশটা বুঝিয়ে দাও।"
                     : "এই selected লেখাটা বুঝিয়ে দাও।";
     }
     if (fuBusy) {
@@ -2657,22 +2763,26 @@
       return;
     }
     var imageB64 = fuCropB64, selectedText = fuSelectedText;
+    var file = fuFile;
     fuStatusEl.textContent = "";
     fuTextEl.value = "";
     fuCropB64 = "";
     fuSelectedText = "";
+    fuFile = null;
     fuSyncChips();
     closeFuPanel();  // morph back into the two floating icons
-    askFollowup(q, false, imageB64, selectedText);
+    askFollowup(q, false, imageB64, selectedText, null, file);
   }
   fuSendEl.addEventListener("click", sendFollowup);
   // Desktop: Enter sends, Shift+Enter newline. Mobile
   // unchanged — Enter stays newline (Tamim, 2026-12-15).
   fuTextEl.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    // Desktop = mouse/trackpad pointer, any window width
+    // (Telegram desktop can be narrow). Mobile touch keeps
+    // Enter as newline (Tamim, 2026-12-17).
     var desktop = window.matchMedia(
-      "(hover: hover) and (pointer: fine)").matches &&
-      window.innerWidth > 820;
+      "(hover: hover) and (pointer: fine)").matches;
     if (!desktop) return;
     e.preventDefault();
     sendFollowup();
