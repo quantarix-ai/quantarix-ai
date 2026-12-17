@@ -200,7 +200,9 @@
     margin: 0 auto; color: var(--ink); background: transparent;
   }
   figure svg { cursor: zoom-in; }
-  figure svg text, .fig-stage svg text { fill: currentColor; }
+  figure svg text:not([fill]), .fig-stage svg text:not([fill]),
+  figure svg text[fill="currentColor"],
+  .fig-stage svg text[fill="currentColor"] { fill: currentColor; }
   figure svg [stroke="#111"], figure svg [stroke="#111111"],
   figure svg [stroke="#000"], figure svg [stroke="#000000"],
   figure svg [stroke="black"],
@@ -224,6 +226,245 @@
   .fig-stage svg [fill="#f4f4f4"], .fig-stage svg [fill="#f5f5f5"],
   .fig-stage svg [fill="#ddd"], .fig-stage svg [fill="#e3e3e3"] {
     fill: var(--row);
+  }
+  /* Dark-mode colourful figures (Tamim, 2026-12-17 12:37):
+     deep palette strokes are dim on the dark card
+     (violet/blue/magenta contrast ~3) and translucent
+     bright fills blend down over dark so the #111827
+     on-fill label drops to ~3 contrast. In dark only:
+     deep stroke/fill -> its bright palette twin,
+     translucent fills get stronger, on-fill labels get
+     a soft light halo, explicit greys follow the theme.
+     Light theme and PDF capture/print stay as designed
+     (restored explicitly below). */
+  html[data-theme="dark"] figure svg [stroke="#0891b2"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#0891b2"] { stroke: #22d3ee; }
+  html[data-theme="dark"] figure svg [fill="#0891b2"],
+  html[data-theme="dark"] .fig-stage svg [fill="#0891b2"] { fill: #22d3ee; }
+  html[data-theme="dark"] figure svg [stroke="#db2777"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#db2777"] { stroke: #f472b6; }
+  html[data-theme="dark"] figure svg [fill="#db2777"],
+  html[data-theme="dark"] .fig-stage svg [fill="#db2777"] { fill: #f472b6; }
+  html[data-theme="dark"] figure svg [stroke="#7c3aed"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#7c3aed"] { stroke: #a78bfa; }
+  html[data-theme="dark"] figure svg [fill="#7c3aed"],
+  html[data-theme="dark"] .fig-stage svg [fill="#7c3aed"] { fill: #a78bfa; }
+  html[data-theme="dark"] figure svg [stroke="#d97706"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#d97706"] { stroke: #fbbf24; }
+  html[data-theme="dark"] figure svg [fill="#d97706"],
+  html[data-theme="dark"] .fig-stage svg [fill="#d97706"] { fill: #fbbf24; }
+  html[data-theme="dark"] figure svg [stroke="#059669"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#059669"] { stroke: #34d399; }
+  html[data-theme="dark"] figure svg [fill="#059669"],
+  html[data-theme="dark"] .fig-stage svg [fill="#059669"] { fill: #34d399; }
+  html[data-theme="dark"] figure svg [stroke="#2563eb"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#2563eb"] { stroke: #60a5fa; }
+  html[data-theme="dark"] figure svg [fill="#2563eb"],
+  html[data-theme="dark"] .fig-stage svg [fill="#2563eb"] { fill: #60a5fa; }
+  html[data-theme="dark"] figure svg [stroke="#ea580c"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#ea580c"] { stroke: #fb923c; }
+  html[data-theme="dark"] figure svg [fill="#ea580c"],
+  html[data-theme="dark"] .fig-stage svg [fill="#ea580c"] { fill: #fb923c; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.55"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.55"] { fill-opacity: 0.82; }
+  html[data-theme="dark"] figure svg [fill-opacity=".55"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity=".55"] { fill-opacity: 0.82; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.5"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.5"] { fill-opacity: 0.75; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.6"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.6"] { fill-opacity: 0.85; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.3"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.3"] { fill-opacity: 0.42; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.25"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.25"] { fill-opacity: 0.38; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.18"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.18"] { fill-opacity: 0.30; }
+  html[data-theme="dark"] figure svg [fill-opacity="0.2"],
+  html[data-theme="dark"] .fig-stage svg [fill-opacity="0.2"] { fill-opacity: 0.32; }
+  html[data-theme="dark"] figure svg text[fill="#111827"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#111827"] {
+    stroke: rgba(255,255,255,.45); stroke-width: 3px;
+    paint-order: stroke; stroke-linejoin: round; }
+  html[data-theme="dark"] figure svg :not(text)[fill="#111827"],
+  html[data-theme="dark"] .fig-stage svg :not(text)[fill="#111827"]
+    { fill: #4b5563; }
+  html[data-theme="dark"] figure svg [stroke="#111827"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#111827"]
+    { stroke: #9ca3af; }
+  html[data-theme="dark"] figure svg [stroke="#222"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#222"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#222"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#222"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#222222"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#222222"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#222222"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#222222"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#333"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#333"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#333"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#333"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#333333"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#333333"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#333333"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#333333"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#444"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#444"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#444"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#444"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#444444"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#444444"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#444444"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#444444"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#555"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#555"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#555"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#555"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#555555"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#555555"] { stroke: #a8a8a8; }
+  html[data-theme="dark"] figure svg text[fill="#555555"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#555555"] { fill: currentColor; }
+  html[data-theme="dark"] figure svg [stroke="#ccc"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#ccc"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#cccccc"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#cccccc"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#ddd"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#ddd"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#dddddd"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#dddddd"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#eee"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#eee"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#eeeeee"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#eeeeee"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#e3e3e3"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#e3e3e3"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg [stroke="#e5e7eb"],
+  html[data-theme="dark"] .fig-stage svg [stroke="#e5e7eb"] { stroke: #4a4a4a; }
+  html[data-theme="dark"] figure svg text[fill="#666"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#666"] { fill: #c9c9c9; }
+  html[data-theme="dark"] figure svg text[fill="#666666"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#666666"] { fill: #c9c9c9; }
+  html[data-theme="dark"] figure svg text[fill="#777"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#777"] { fill: #c9c9c9; }
+  html[data-theme="dark"] figure svg text[fill="#777777"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#777777"] { fill: #c9c9c9; }
+  html[data-theme="dark"] figure svg text[fill="#888"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#888"] { fill: #c9c9c9; }
+  html[data-theme="dark"] figure svg text[fill="#888888"],
+  html[data-theme="dark"] .fig-stage svg text[fill="#888888"] { fill: #c9c9c9; }
+  /* PDF capture/print: undo every dark remap above. */
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#0891b2"] { stroke: #0891b2; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#0891b2"] { fill: #0891b2; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#db2777"] { stroke: #db2777; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#db2777"] { fill: #db2777; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#7c3aed"] { stroke: #7c3aed; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#7c3aed"] { fill: #7c3aed; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#d97706"] { stroke: #d97706; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#d97706"] { fill: #d97706; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#059669"] { stroke: #059669; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#059669"] { fill: #059669; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#2563eb"] { stroke: #2563eb; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#2563eb"] { fill: #2563eb; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#ea580c"] { stroke: #ea580c; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill="#ea580c"] { fill: #ea580c; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.55"] { fill-opacity: 0.55; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity=".55"] { fill-opacity: .55; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.5"] { fill-opacity: 0.5; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.6"] { fill-opacity: 0.6; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.3"] { fill-opacity: 0.3; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.25"] { fill-opacity: 0.25; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.18"] { fill-opacity: 0.18; }
+  html[data-theme="dark"] .pdf-capture figure svg [fill-opacity="0.2"] { fill-opacity: 0.2; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#111827"]
+    { stroke: none; }
+  html[data-theme="dark"] .pdf-capture figure svg :not(text)[fill="#111827"]
+    { fill: #111827; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#111827"]
+    { stroke: #111827; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#222"] { stroke: #222; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#222222"] { stroke: #222222; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#333"] { stroke: #333; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#333333"] { stroke: #333333; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#444"] { stroke: #444; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#444444"] { stroke: #444444; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#555"] { stroke: #555; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#555555"] { stroke: #555555; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#ccc"] { stroke: #ccc; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#cccccc"] { stroke: #cccccc; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#ddd"] { stroke: #ddd; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#dddddd"] { stroke: #dddddd; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#eee"] { stroke: #eee; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#eeeeee"] { stroke: #eeeeee; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#e3e3e3"] { stroke: #e3e3e3; }
+  html[data-theme="dark"] .pdf-capture figure svg [stroke="#e5e7eb"] { stroke: #e5e7eb; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#222"] { fill: #222; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#222222"] { fill: #222222; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#333"] { fill: #333; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#333333"] { fill: #333333; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#444"] { fill: #444; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#444444"] { fill: #444444; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#555"] { fill: #555; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#555555"] { fill: #555555; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#666"] { fill: #666; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#666666"] { fill: #666666; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#777"] { fill: #777; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#777777"] { fill: #777777; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#888"] { fill: #888; }
+  html[data-theme="dark"] .pdf-capture figure svg text[fill="#888888"] { fill: #888888; }
+  @media print {
+    html[data-theme="dark"] figure svg [stroke="#0891b2"] { stroke: #0891b2 !important; }
+    html[data-theme="dark"] figure svg [fill="#0891b2"] { fill: #0891b2 !important; }
+    html[data-theme="dark"] figure svg [stroke="#db2777"] { stroke: #db2777 !important; }
+    html[data-theme="dark"] figure svg [fill="#db2777"] { fill: #db2777 !important; }
+    html[data-theme="dark"] figure svg [stroke="#7c3aed"] { stroke: #7c3aed !important; }
+    html[data-theme="dark"] figure svg [fill="#7c3aed"] { fill: #7c3aed !important; }
+    html[data-theme="dark"] figure svg [stroke="#d97706"] { stroke: #d97706 !important; }
+    html[data-theme="dark"] figure svg [fill="#d97706"] { fill: #d97706 !important; }
+    html[data-theme="dark"] figure svg [stroke="#059669"] { stroke: #059669 !important; }
+    html[data-theme="dark"] figure svg [fill="#059669"] { fill: #059669 !important; }
+    html[data-theme="dark"] figure svg [stroke="#2563eb"] { stroke: #2563eb !important; }
+    html[data-theme="dark"] figure svg [fill="#2563eb"] { fill: #2563eb !important; }
+    html[data-theme="dark"] figure svg [stroke="#ea580c"] { stroke: #ea580c !important; }
+    html[data-theme="dark"] figure svg [fill="#ea580c"] { fill: #ea580c !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.55"] { fill-opacity: 0.55 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity=".55"] { fill-opacity: .55 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.5"] { fill-opacity: 0.5 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.6"] { fill-opacity: 0.6 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.3"] { fill-opacity: 0.3 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.25"] { fill-opacity: 0.25 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.18"] { fill-opacity: 0.18 !important; }
+    html[data-theme="dark"] figure svg [fill-opacity="0.2"] { fill-opacity: 0.2 !important; }
+    html[data-theme="dark"] figure svg text[fill="#111827"]
+      { stroke: none !important; }
+    html[data-theme="dark"] figure svg [stroke="#222"] { stroke: #222 !important; }
+    html[data-theme="dark"] figure svg [stroke="#222222"] { stroke: #222222 !important; }
+    html[data-theme="dark"] figure svg [stroke="#333"] { stroke: #333 !important; }
+    html[data-theme="dark"] figure svg [stroke="#333333"] { stroke: #333333 !important; }
+    html[data-theme="dark"] figure svg [stroke="#444"] { stroke: #444 !important; }
+    html[data-theme="dark"] figure svg [stroke="#444444"] { stroke: #444444 !important; }
+    html[data-theme="dark"] figure svg [stroke="#555"] { stroke: #555 !important; }
+    html[data-theme="dark"] figure svg [stroke="#555555"] { stroke: #555555 !important; }
+    html[data-theme="dark"] figure svg [stroke="#ccc"] { stroke: #ccc !important; }
+    html[data-theme="dark"] figure svg [stroke="#cccccc"] { stroke: #cccccc !important; }
+    html[data-theme="dark"] figure svg [stroke="#ddd"] { stroke: #ddd !important; }
+    html[data-theme="dark"] figure svg [stroke="#dddddd"] { stroke: #dddddd !important; }
+    html[data-theme="dark"] figure svg [stroke="#eee"] { stroke: #eee !important; }
+    html[data-theme="dark"] figure svg [stroke="#eeeeee"] { stroke: #eeeeee !important; }
+    html[data-theme="dark"] figure svg [stroke="#e3e3e3"] { stroke: #e3e3e3 !important; }
+    html[data-theme="dark"] figure svg [stroke="#e5e7eb"] { stroke: #e5e7eb !important; }
+    html[data-theme="dark"] figure svg text[fill="#222"] { fill: #222 !important; }
+    html[data-theme="dark"] figure svg text[fill="#222222"] { fill: #222222 !important; }
+    html[data-theme="dark"] figure svg text[fill="#333"] { fill: #333 !important; }
+    html[data-theme="dark"] figure svg text[fill="#333333"] { fill: #333333 !important; }
+    html[data-theme="dark"] figure svg text[fill="#444"] { fill: #444 !important; }
+    html[data-theme="dark"] figure svg text[fill="#444444"] { fill: #444444 !important; }
+    html[data-theme="dark"] figure svg text[fill="#555"] { fill: #555 !important; }
+    html[data-theme="dark"] figure svg text[fill="#555555"] { fill: #555555 !important; }
+    html[data-theme="dark"] figure svg text[fill="#666"] { fill: #666 !important; }
+    html[data-theme="dark"] figure svg text[fill="#666666"] { fill: #666666 !important; }
+    html[data-theme="dark"] figure svg text[fill="#777"] { fill: #777 !important; }
+    html[data-theme="dark"] figure svg text[fill="#777777"] { fill: #777777 !important; }
+    html[data-theme="dark"] figure svg text[fill="#888"] { fill: #888 !important; }
+    html[data-theme="dark"] figure svg text[fill="#888888"] { fill: #888888 !important; }
   }
   .pdf-capture figure svg { color: #111; }
   /* Figure viewer (Tamim, 2026-12-15): tap any figure ->
@@ -1525,7 +1766,7 @@
           el.removeAttribute(attr.name);
         }
         if ((name === "fill" || name === "stroke") &&
-            !/^(none|currentColor|black|white|gr[ae]y|transparent|#([0-9a-f])\2\2([0-9a-f]\3\3)?|#[0-9a-f]{2}([0-9a-f]{2})\4)$/i.test(value.trim())) {
+            !/^(none|currentColor|black|white|gr[ae]y|transparent|#[0-9a-f]{3,8})$/i.test(value.trim())) {
           el.setAttribute(attr.name, "#111");
         }
       });
