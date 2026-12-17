@@ -3773,6 +3773,10 @@
 
   function showPage(i, scroll) {
     if (!pages.length) return;
+    // Tamim (2026-12-17): page-to-page must NOT auto-scroll
+    // to the top -- keep the reader's scroll position.
+    var keepY = window.scrollY ||
+      document.documentElement.scrollTop || 0;
     pageIndex = Math.max(0, Math.min(pages.length - 1, i));
     contentEl.className = "content";
     contentEl.innerHTML = pages[pageIndex];
@@ -3792,7 +3796,14 @@
       updateTableHints(contentEl);
     }, 350);
     renderPager();
-    if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+    // Restore the exact position (content swap can clamp it);
+    // never scroll to top on page change.
+    window.scrollTo(0, keepY);
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        window.scrollTo(0, keepY);
+      });
+    }
   }
 
   // Swipe left/right to change page (touch devices).
