@@ -219,6 +219,21 @@
   figure svg text:not([fill]), .fig-stage svg text:not([fill]),
   figure svg text[fill="currentColor"],
   .fig-stage svg text[fill="currentColor"] { fill: currentColor; }
+  /* Bare shapes (old/unsanitized payloads): SVG default fill
+     is black, so a circle/rect/path with no fill attribute
+     rendered as a black blob hiding its label (figure review
+     2026-12-17). Direct children only, so marker arrowheads
+     inside <defs> keep their fill. */
+  figure svg > circle:not([fill]),
+  figure svg > ellipse:not([fill]),
+  figure svg > rect:not([fill]),
+  figure svg > polygon:not([fill]),
+  figure svg > path:not([fill]),
+  .fig-stage svg > circle:not([fill]),
+  .fig-stage svg > ellipse:not([fill]),
+  .fig-stage svg > rect:not([fill]),
+  .fig-stage svg > polygon:not([fill]),
+  .fig-stage svg > path:not([fill]) { fill: none; }
   figure svg [stroke="#111"], figure svg [stroke="#111111"],
   figure svg [stroke="#000"], figure svg [stroke="#000000"],
   figure svg [stroke="black"],
