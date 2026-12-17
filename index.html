@@ -1683,7 +1683,29 @@
     if (!raw) return null;
     var dot = raw.indexOf(".");
     if (dot < 1) throw new Error("bad payload");
-    var kind = raw.slice(0, dot), bytes = b64urlToBytes(raw.slice(dot + 1));
+    var kind = raw.slice(0, dot);
+    if (kind === "doc") {
+      // Oversize payload stored in Firestore quantview_docs;
+      // URL carries only the unguessable doc id, so ONE Open
+      // button works however big (pagination inside the view).
+      var docId = raw.slice(dot + 1);
+      if (!/^[A-Za-z0-9_-]{10,64}$/.test(docId)) {
+        throw new Error("bad doc id");
+      }
+      var url = "https://firestore.googleapis.com/v1/projects/" +
+        encodeURIComponent(FIREBASE_CONFIG.projectId) +
+        "/databases/(default)/documents/quantview_docs/" +
+        encodeURIComponent(docId) +
+        "?key=" + encodeURIComponent(FIREBASE_CONFIG.apiKey);
+      var res = await fetch(url);
+      if (!res.ok) throw new Error("doc fetch " + res.status);
+      var doc = await res.json();
+      var payload = doc && doc.fields && doc.fields.payload &&
+        doc.fields.payload.stringValue;
+      if (!payload) throw new Error("doc payload missing");
+      return decodePayload(payload);
+    }
+    var bytes = b64urlToBytes(raw.slice(dot + 1));
     if (kind === "g") {
       if (!("DecompressionStream" in window)) throw new Error("gzip unsupported");
       var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
