@@ -92,6 +92,22 @@
   .content pre { overflow-x: auto; background: var(--pre-bg); border: 1px solid var(--pre-border); border-radius: 10px; padding: 12px; }
   .content pre code { background: none; padding: 0; }
   .content blockquote { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--ink); color: var(--ink); }
+  /* Document formatting monochrome (Tamim, 2026-12-17):
+     headings/boxes structure preserved, no colours in
+     Quant View text/boxes; figures keep their colours. */
+  .content h1 { text-align: center; }
+  .content .qv-box, .content blockquote.qv-box,
+  .content .block-definition, .content .block-note,
+  .content .block-example, .content .block-important,
+  .content .block-warning, .content .block-solution,
+  .content .block-accent {
+    margin: 14px 0; padding: 10px 14px;
+    border-left: 3px solid var(--ink);
+    background: transparent; color: var(--ink);
+    border-radius: 0 6px 6px 0;
+  }
+  .content .qv-box > :first-child { margin-top: 0; }
+  .content .qv-box > :last-child { margin-bottom: 0; }
   /* Tables (Tamim, 2026-12-14): horizontal scroll inside the
      page, plus an Expand view — landscape (আড়াআড়ি) on mobile,
      same orientation, just bigger, on desktop. */
