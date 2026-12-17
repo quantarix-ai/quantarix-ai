@@ -262,6 +262,14 @@
     width: min(1200px, calc(100vw - 24px));
     max-height: calc(100dvh - 90px);
   }
+  /* Crop / attached image full view (Tamim, 2026-12-17):
+     same viewer as figures, image shown whole. */
+  .fig-stage img {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 90px);
+    width: auto; height: auto; display: block;
+    border-radius: 8px;
+  }
   @media print { .fig-overlay { display: none; } }
   figcaption { margin-top: 7px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
   .eq-display {
@@ -559,7 +567,7 @@
   .fu-thumb.show { display: flex; }
   .fu-thumb img {
     height: 44px; width: auto; max-width: 120px; object-fit: cover;
-    border-radius: 7px; display: block;
+    border-radius: 7px; display: block; cursor: zoom-in;
   }
   .fu-thumb .fu-thumb-label { font-size: 12.5px; color: var(--muted); }
   .fu-thumb .fu-thumb-x {
@@ -591,7 +599,7 @@
   }
   .fu-q img.fu-q-img {
     display: block; max-width: 180px; max-height: 120px;
-    border-radius: 9px; margin-bottom: 7px;
+    border-radius: 9px; margin-bottom: 7px; cursor: zoom-in;
   }
   /* Crop mode (Tamim, 2026-12-15): dim everything except the
      selected region; drag to select, drag inside to move,
@@ -854,8 +862,7 @@
         aria-label="Selected লেখা সরাও">✕</button>
     </div>
     <div class="fu-thumb" id="fuThumb">
-      <img id="fuThumbImg" alt="Crop করা অংশ">
-      <span class="fu-thumb-label">Crop করা অংশ</span>
+      <img id="fuThumbImg" alt="">
       <button class="fu-thumb-x" id="fuThumbX" type="button"
         aria-label="Crop সরাও">✕</button>
     </div>
@@ -1759,7 +1766,7 @@
     return insideFigure ? "wait" : "close-soon";
   }
   function figPointInFigure(x, y) {
-    var svg = figZoomEl.querySelector("svg");
+    var svg = figZoomEl.querySelector("svg, img");
     if (!svg) return false;
     // getBoundingClientRect includes the zoom/pan transform,
     // so "outside" stays correct while zoomed.
@@ -1809,6 +1816,29 @@
     figApply();
     document.getElementById("figCloseBtn").focus();
   }
+  // Crop / attached image full view (Tamim, 2026-12-17):
+  // clicking the crop thumbnail (or the crop image in the
+  // thread) opens the whole image in this same viewer —
+  // zoom / pan / back / outside-tap close all work.
+  function openImageFull(src) {
+    if (!src) return;
+    figZoomEl.innerHTML = "";
+    var img = document.createElement("img");
+    img.alt = "";
+    img.src = src;
+    figZoomEl.appendChild(img);
+    figScale = 1; figTx = 0; figTy = 0;
+    figCancelPendingClose();
+    figLastTap = 0;
+    figReturnFocus = document.activeElement;
+    figOverlayEl.hidden = false;
+    overlayOpened("figure", closeFigure);
+    document.body.style.overflow = "hidden";
+    if (typeof syncScrollChrome === "function") syncScrollChrome();
+    figApply();
+    document.getElementById("figCloseBtn").focus();
+  }
+  window.qvOpenImageFull = openImageFull;
   function closeFigure(opts) {
     figCancelPendingClose();
     figLastTap = 0;
@@ -2158,6 +2188,14 @@
   fuThumbXEl.addEventListener("click", function () {
     fuCropB64 = "";
     fuSyncChips();
+  });
+  // Clicking the crop / attached image shows it whole
+  // (Tamim, 2026-12-17).
+  fuThumbImgEl.addEventListener("click", function () {
+    if (fuCropB64) {
+      window.qvOpenImageFull(
+        "data:image/jpeg;base64," + fuCropB64);
+    }
   });
   fuQuoteXEl.addEventListener("click", function () {
     fuSelectedText = "";
@@ -2517,8 +2555,14 @@
     if (imageB64) {
       var img = document.createElement("img");
       img.className = "fu-q-img";
-      img.alt = "Crop করা অংশ";
+      img.alt = "";
       img.src = "data:image/jpeg;base64," + imageB64;
+      img.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+      });
+      img.addEventListener("click", function () {
+        window.qvOpenImageFull(img.src);
+      });
       div.appendChild(img);
     }
     if (selectedText) {
@@ -2956,8 +3000,7 @@
       fuCropB64 = b64;
       fuSyncChips();
       openFuPanel(false);
-      fuStatusEl.textContent =
-        "Crop যোগ হয়েছে — প্রশ্ন লিখে পাঠাও, বা সরাসরি পাঠাও।";
+      fuStatusEl.textContent = "";
     } catch (e) {
       openFuPanel(false);
       fuStatusEl.textContent = "Crop করা যায়নি, আবার চেষ্টা করো।";
