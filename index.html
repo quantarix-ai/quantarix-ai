@@ -1997,6 +1997,40 @@
       }).join("");
   }
 
+  // Nested/mixed delimiters (Tamim screenshot 2026-12-22):
+  // stored payload "\( \(a \cdot u\) \)" made KaTeX throw
+  // and the fallback printed literal delimiters. Collapse
+  // nesting/mixing in the text node before matching, so old
+  // payloads render too.
+  function collapseNestedMath(text) {
+    var prev;
+    do {
+      prev = text;
+      text = text
+        .replace(/\$\$?\s*(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])\s*\$\$?/g, "$1")
+        .replace(/\\\(\s*\$([^$\n]+?)\$\s*\\\)/g, "\\($1\\)")
+        .replace(/\\\[\s*\$\$([\s\S]+?)\$\$\s*\\\]/g, "\\[$1\\]")
+        .replace(/\\\(\s*\\\(([\s\S]*?)\\\)\s*\\\)/g, "\\($1\\)")
+        .replace(/\\\[\s*\\\[([\s\S]*?)\\\]\s*\\\]/g, "\\[$1\\]")
+        .replace(/\$\$\s*\$\$([\s\S]+?)\$\$\s*\$\$/g, "\\[$1\\]")
+        .replace(/\\\(([^<]*?)\\\]/g, "\\($1\\)")
+        .replace(/\\\[([^<]*?)\\\)/g, "\\[$1\\]");
+    } while (text !== prev);
+    return text;
+  }
+  function plainTex(tex) {
+    // Last-resort readable text: NEVER literal delimiters or
+    // raw commands (2026-12-22).
+    return String(tex || "")
+      .replace(/\\[()\[\]]/g, "")
+      .replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2")
+      .replace(/\\sqrt\s*\{([^{}]*)\}/g, "\u221a$1")
+      .replace(/\\cdot/g, "\u00b7").replace(/\\times/g, "\u00d7")
+      .replace(/\\(?:left|right|big|Big|bigg|Bigg)\b\.?/g, "")
+      .replace(/\\[A-Za-z]+/g, "")
+      .replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  }
+
   function renderMath(root) {
     if (!window.katex) return;
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -2016,13 +2050,16 @@
       // either is one token or contains an operator/command.
       if (!tex || /[\u0980-\u09ff]/.test(tex)) return false;
       if (/[\\^_{}]/.test(tex)) return true;
+      if (/^[-+]?[A-Za-z0-9]$/.test(tex)) return true;
+      if (/^[-+][A-Za-z0-9]/.test(tex) &&
+          /^[A-Za-z0-9\s=+\-*/<>.,:;|()[\]!']+$/.test(tex)) return true;
       if (!/^[A-Za-z0-9\s=+\-*/<>.,:;|()[\]!']+$/.test(tex)) return false;
       if (!/\s/.test(tex)) return /^[A-Za-z0-9][A-Za-z0-9.,:;|()[\]']*$/.test(tex);
       return /[=+\-*/<>]/.test(tex) &&
         !/\b(and|or|the|to|for|with|from|taka|tk|usd|price)\b/i.test(tex);
     }
     nodes.forEach(function (node) {
-      var text = wrapBareLatex(node.nodeValue), frag = document.createDocumentFragment(), last = 0, m;
+      var text = collapseNestedMath(wrapBareLatex(node.nodeValue)), frag = document.createDocumentFragment(), last = 0, m;
       pattern.lastIndex = 0;
       while ((m = pattern.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
@@ -2040,7 +2077,7 @@
         } catch (e) {
           // Never KaTeX's red error literal: plain text in the
           // normal ink colour as the last resort.
-          span.textContent = repairTex(tex);
+          span.textContent = plainTex(repairTex(tex));
         }
         frag.appendChild(span);
         last = pattern.lastIndex;
