@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<!-- qv-build: 20270101-432 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Pragma" content="no-cache">
 <script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quant View</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
@@ -4760,6 +4763,41 @@
       }
     });
   });
+})();
+</script>
+
+<script>
+/* Fix #432 (Tamim, 2027-01-01): old Quant View buttons kept
+   showing the old page after a deploy -- the button URL is
+   fixed in the sent message and Telegram's WebView caches
+   that exact URL (GitHub Pages also sends cache headers).
+   New buttons carry ?v=<page hash> from the bot; for OLD
+   buttons this page checks, after render, whether the
+   server now has a newer qv-build marker (first 2KB only,
+   no-store) and reloads once with a cache-busting v. */
+(function () {
+  var BUILD = "20270101-432";
+  function check() {
+    try {
+      fetch(location.pathname + "?_qvcheck=" + Date.now(), {
+        cache: "no-store",
+        headers: { "Range": "bytes=0-2047" }
+      }).then(function (r) { return r.text(); }).then(function (t) {
+        var m = t.match(/qv-build:\s*([0-9A-Za-z-]+)/);
+        if (!m || m[1] === BUILD) return;
+        try {
+          if (sessionStorage.getItem("qv-reloaded") === m[1]) return;
+          sessionStorage.setItem("qv-reloaded", m[1]);
+        } catch (e) {}
+        var q = new URLSearchParams(location.search);
+        q.set("v", m[1]);
+        location.replace(location.pathname + "?" + q.toString() +
+                         location.hash);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  if (window.requestIdleCallback) requestIdleCallback(check, { timeout: 4000 });
+  else setTimeout(check, 1500);
 })();
 </script>
 </body>
