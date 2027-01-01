@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- qv-build: 20270101-436 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
+<!-- qv-build: 20270101-437 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta http-equiv="Pragma" content="no-cache">
 <script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
@@ -3527,16 +3527,16 @@
     sending: {bn: "প্রশ্নটা পাঠাচ্ছি…", en: "Sending your question…"},
     fail: {bn: "উত্তরটা আনা যায়নি।", en: "Could not load the answer."},
     retry: {bn: "আবার চেষ্টা করো", en: "Try again"},
-    perm: {bn: fuStr("perm", q),
+    perm: {bn: "উত্তর পড়ার permission এখনো চালু হয়নি।",
            en: "Permission to read the answer is not enabled yet."},
-    notfound: {bn: fuStr("notfound", q), en: "Answer not found."},
+    notfound: {bn: "উত্তরটা পাওয়া যায়নি।", en: "Answer not found."},
     ratelimit: {bn: "একটু বেশি প্রশ্ন হয়ে গেছে — কিছুক্ষণ পর আবার চেষ্টা করো।",
                 en: "Too many questions — please try again in a little while."},
     genfail: {bn: "উত্তর তৈরি করা যায়নি।",
               en: "Could not prepare the answer."},
-    timeout: {bn: fuStr("timeout", q),
+    timeout: {bn: "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।",
               en: "It is taking long, the answer has not arrived yet."},
-    sendfail: {bn: fuStr("sendfail", q),
+    sendfail: {bn: "প্রশ্নটা পাঠানো যায়নি।",
                en: "Could not send your question."}
   };
   function fuStr(key, q) {
@@ -4885,7 +4885,7 @@
    server now has a newer qv-build marker (first 2KB only,
    no-store) and reloads once with a cache-busting v. */
 (function () {
-  var BUILD = "20270101-436"; /* MUST equal qv-build marker above (fix #436: 433-435 bumped marker only, so page thought itself outdated and reloaded forever, stuck on opening) */
+  var BUILD = "20270101-437"; /* MUST equal qv-build marker above (fix #436: 433-435 bumped marker only, so page thought itself outdated and reloaded forever, stuck on opening) */
   function check() {
     try {
       fetch(location.pathname + "?_qvcheck=" + Date.now(), {
