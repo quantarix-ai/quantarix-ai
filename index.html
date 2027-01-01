@@ -951,9 +951,16 @@
     -webkit-user-select: none; user-select: none;
   }
   .crop-overlay[hidden] { display: none; }
+  /* Fix #431 (Tamim 2027-01-01, crop lag): the dim used to
+     be box-shadow 0 0 0 9999px on the rect -- repainting a
+     screen-size shadow on every pointermove janked low-end
+     WebView. Four plain dim panels paint cheaply. */
+  .crop-dim {
+    position: absolute; background: rgba(0,0,0,.48);
+    pointer-events: none;
+  }
   .crop-rect {
     position: absolute; border: 2px solid #fff;
-    box-shadow: 0 0 0 9999px rgba(0,0,0,.48);
     cursor: move; touch-action: none;
   }
   .crop-handle {
@@ -1318,6 +1325,10 @@
 <!-- Crop mode (Tamim, 2026-12-15): select any part of the
      Quant View screen; adjustable handles; Cancel / Done. -->
 <div class="crop-overlay" id="cropOverlay" hidden>
+  <div class="crop-dim" data-dim="t"></div>
+  <div class="crop-dim" data-dim="b"></div>
+  <div class="crop-dim" data-dim="l"></div>
+  <div class="crop-dim" data-dim="r"></div>
   <div class="crop-rect" id="cropRect">
     <div class="crop-handle" data-h="nw"></div>
     <div class="crop-handle" data-h="n"></div>
@@ -1856,9 +1867,16 @@
         wrap.scrollWidth > wrap.clientWidth + 4);
     });
   }
+  // Fix #431: resize fires in bursts (rotate / WebView
+  // chrome show-hide / screenshot crop); re-measuring every
+  // equation + table per event was a long task. Debounce.
+  var fitResizeTimer = null;
   window.addEventListener("resize", function () {
-    updateTableHints(document);
-    fitDisplayEquations(document);
+    clearTimeout(fitResizeTimer);
+    fitResizeTimer = setTimeout(function () {
+      updateTableHints(document);
+      fitDisplayEquations(document);
+    }, 140);
   });
 
   function wrapTables(root) {
@@ -3235,21 +3253,35 @@
     // Middle arrow flips: near the top it points down
     // (go to bottom), otherwise up (go to top).
     var nearTop = y < 420;
-    jumpTopBtnEl.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="1.8" stroke-linecap="round" ' +
-      'stroke-linejoin="round" aria-hidden="true">' +
-      (nearTop
-        ? '<path d="M12 5v14"/><path d="M5.5 12.5L12 19l6.5-6.5"/>'
-        : '<path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/>') +
-      "</svg>";
+    // Fix #431: only rewrite the arrow SVG when direction
+    // flips -- innerHTML on every scroll event forced layout.
+    var arrowDir = nearTop ? "down" : "up";
+    if (jumpTopBtnEl.dataset.dir !== arrowDir) {
+      jumpTopBtnEl.dataset.dir = arrowDir;
+      jumpTopBtnEl.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" ' +
+        'stroke-linejoin="round" aria-hidden="true">' +
+        (nearTop
+          ? '<path d="M12 5v14"/><path d="M5.5 12.5L12 19l6.5-6.5"/>'
+          : '<path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/>') +
+        "</svg>";
+    }
     jumpTopBtnEl.setAttribute("aria-label",
       nearTop ? "একদম নিচে যাও" : "একদম উপরে যাও");
     jumpTopBtnEl.title = nearTop ? "একদম নিচে" : "একদম উপরে";
   }
+  var scrollChromeRaf = 0;
   window.addEventListener("scroll", function () {
     arrowsIdle = false;
-    syncScrollChrome();
+    // Fix #431: coalesce scroll bursts into one frame;
+    // syncScrollChrome measures layout (offsetHeight).
+    if (!scrollChromeRaf) {
+      scrollChromeRaf = requestAnimationFrame(function () {
+        scrollChromeRaf = 0;
+        syncScrollChrome();
+      });
+    }
     if (arrowsTimer) clearTimeout(arrowsTimer);
     arrowsTimer = setTimeout(function () {
       arrowsIdle = true;
@@ -3686,12 +3718,27 @@
     r.y = Math.max(0, Math.min(r.y, vh - r.h));
     return r;
   }
+  var cropDimEls = {};
+  cropOverlayEl.querySelectorAll(".crop-dim").forEach(
+    function (d) { cropDimEls[d.getAttribute("data-dim")] = d; });
   function cropPaint() {
     if (!cropRect) return;
-    cropRectEl.style.left = cropRect.x + "px";
-    cropRectEl.style.top = cropRect.y + "px";
-    cropRectEl.style.width = cropRect.w + "px";
-    cropRectEl.style.height = cropRect.h + "px";
+    var r = cropRect, vw = window.innerWidth,
+        vh = window.innerHeight;
+    cropRectEl.style.left = r.x + "px";
+    cropRectEl.style.top = r.y + "px";
+    cropRectEl.style.width = r.w + "px";
+    cropRectEl.style.height = r.h + "px";
+    function dim(el, x, y, w, h) {
+      if (!el) return;
+      el.style.left = x + "px"; el.style.top = y + "px";
+      el.style.width = Math.max(0, w) + "px";
+      el.style.height = Math.max(0, h) + "px";
+    }
+    dim(cropDimEls.t, 0, 0, vw, r.y);
+    dim(cropDimEls.b, 0, r.y + r.h, vw, vh - r.y - r.h);
+    dim(cropDimEls.l, 0, r.y, r.x, r.h);
+    dim(cropDimEls.r, r.x + r.w, r.y, vw - r.x - r.w, r.h);
   }
   function openCrop() {
     closeFuPanel();
@@ -3705,6 +3752,18 @@
     cropBarEl.hidden = false;
     cropHintEl.hidden = false;
     document.body.style.overflow = "hidden";
+    // Fix #431: dock buttons use backdrop-filter blur --
+    // compositing them under the crop dim every drag frame
+    // is expensive; hide the dock while cropping. Also
+    // preload html2canvas (195KB parse) while the user is
+    // still selecting, so Done does not pay it as lag.
+    fuDockEl.style.visibility = "hidden";
+    if (!window.html2canvas) {
+      setTimeout(function () {
+        loadScript("vendor/pdf/html2canvas.min.js")
+          .catch(function () {});
+      }, 60);
+    }
     if (typeof trSyncIcon === "function") trSyncIcon();
   }
   function closeCrop(opts) {
@@ -3714,6 +3773,7 @@
     cropHintEl.hidden = true;
     cropDrag = null;
     document.body.style.overflow = "";
+    fuDockEl.style.visibility = "";
     if (typeof trSyncIcon === "function") trSyncIcon();
     overlayClosed("crop", opts);
   }
@@ -3742,9 +3802,22 @@
     }
     try { cropOverlayEl.setPointerCapture(e.pointerId); } catch (err) {}
   });
+  var cropMoveRaf = 0, cropMovePending = null;
   cropOverlayEl.addEventListener("pointermove", function (e) {
     if (!cropDrag) return;
     e.preventDefault();
+    // Fix #431: pointermove can fire faster than frames;
+    // keep only the latest point, paint once per frame.
+    cropMovePending = { clientX: e.clientX, clientY: e.clientY };
+    if (cropMoveRaf) return;
+    cropMoveRaf = requestAnimationFrame(function () {
+      cropMoveRaf = 0;
+      var e = cropMovePending; cropMovePending = null;
+      if (!e || !cropDrag) return;
+      cropApplyMove(e);
+    });
+  });
+  function cropApplyMove(e) {
     var dx = e.clientX - cropDrag.startX;
     var dy = e.clientY - cropDrag.startY;
     var o = cropDrag.orig, r = Object.assign({}, o);
@@ -3769,13 +3842,19 @@
     }
     cropRect = cropClampRect(r);
     cropPaint();
-  });
-  function cropEndDrag() { cropDrag = null; }
+  }
+  function cropEndDrag() {
+    if (cropMovePending && cropDrag) cropApplyMove(cropMovePending);
+    cropMovePending = null;
+    cropDrag = null;
+  }
   cropOverlayEl.addEventListener("pointerup", cropEndDrag);
   cropOverlayEl.addEventListener("pointercancel", cropEndDrag);
 
-  function canvasToCappedJpeg(canvas) {
+  async function canvasToCappedJpeg(canvas) {
     // Downscale + quality-step until the base64 fits the cap.
+    // Fix #431: toBlob encodes off the critical path and we
+    // yield between attempts; sync toDataURL froze the UI.
     var scale = Math.min(1, 1400 / Math.max(canvas.width,
                                              canvas.height));
     var q = 0.85, b64 = "";
@@ -3787,18 +3866,49 @@
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(canvas, 0, 0, c.width, c.height);
-      b64 = c.toDataURL("image/jpeg", q).split(",")[1] || "";
-      if (b64.length <= CROP_B64_CAP) return b64;
+      b64 = await new Promise(function (resolve) {
+        if (c.toBlob) {
+          c.toBlob(function (blob) {
+            if (!blob) { resolve(""); return; }
+            var fr = new FileReader();
+            fr.onload = function () {
+              resolve(String(fr.result || "").split(",")[1] || "");
+            };
+            fr.onerror = function () { resolve(""); };
+            fr.readAsDataURL(blob);
+          }, "image/jpeg", q);
+        } else {
+          resolve(c.toDataURL("image/jpeg", q).split(",")[1] || "");
+        }
+      });
+      c.width = 0; c.height = 0;
+      if (b64 && b64.length <= CROP_B64_CAP) return b64;
       if (q > 0.5) q -= 0.12; else scale *= 0.75;
     }
     return b64.length <= CROP_B64_CAP ? b64 : "";
   }
 
+  var cropBusy = false;
   async function cropDone() {
+    if (cropBusy || !cropRect) return;
+    cropBusy = true;
     var r = Object.assign({}, cropRect);
     var sx = window.scrollX || 0, sy = window.scrollY || 0;
+    // Fix #431: show progress + let the overlay-close paint
+    // BEFORE html2canvas blocks the main thread, so Done
+    // does not look frozen / invite double taps.
+    cropHintEl.textContent = "Crop হচ্ছে…";
+    cropHintEl.hidden = false;
+    document.getElementById("cropDone").disabled = true;
+    document.getElementById("cropCancel").disabled = true;
     closeCrop();
+    cropHintEl.hidden = false;
     fuDockEl.style.visibility = "hidden";
+    await new Promise(function (res) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(res);
+      });
+    });
     try {
       if (!window.html2canvas) {
         await loadScript("vendor/pdf/html2canvas.min.js");
@@ -3821,10 +3931,39 @@
         ignoreElements: function (el) {
           return el.id === "fuDock" || el.id === "cropOverlay" ||
                  el.id === "cropBar" || el.id === "cropHint" ||
-                 el.id === "tableOverlay";
+                 el.id === "tableOverlay" ||
+                 el.id === "jumpArrows" || el.id === "trSheet" ||
+                 el.id === "trBackdrop" || el.id === "figOverlay";
+        },
+        // Fix #431: html2canvas clones + parses the WHOLE
+        // article (a long KaTeX answer = thousands of nodes)
+        // even for a small crop. On big answers, swap blocks
+        // far outside the crop for same-height spacers in the
+        // clone, so parse/render only covers the crop area.
+        onclone: function (doc) {
+          try {
+            var chost = doc.getElementById("reply");
+            if (!chost ||
+                chost.querySelectorAll("*").length < 800) return;
+            var chr = chost.getBoundingClientRect();
+            var top = r.y - hr.top, bottom = top + r.h;
+            var blocks = chost.querySelectorAll(
+              "#content > *, #fuThread > *, #title, #source, #pager");
+            Array.prototype.forEach.call(blocks, function (el) {
+              var er = el.getBoundingClientRect();
+              var et = er.top - chr.top, eb = er.bottom - chr.top;
+              if (eb >= top - 60 && et <= bottom + 60) return;
+              var sp = doc.createElement("div");
+              var cs = doc.defaultView.getComputedStyle(el);
+              sp.style.height = er.height + "px";
+              sp.style.marginTop = cs.marginTop;
+              sp.style.marginBottom = cs.marginBottom;
+              el.parentNode.replaceChild(sp, el);
+            });
+          } catch (err) { /* capture whole article as before */ }
         }
       });
-      var b64 = canvasToCappedJpeg(canvas);
+      var b64 = await canvasToCappedJpeg(canvas);
       canvas.width = 0; canvas.height = 0;  // release memory
       if (!b64) throw new Error("crop too large");
       fuCropB64 = b64;
@@ -3836,6 +3975,12 @@
       fuStatusEl.textContent = "Crop করা যায়নি, আবার চেষ্টা করো।";
     } finally {
       fuDockEl.style.visibility = "";
+      cropHintEl.hidden = true;
+      cropHintEl.textContent =
+        "যে অংশটা নিয়ে প্রশ্ন, সেটা select করো";
+      document.getElementById("cropDone").disabled = false;
+      document.getElementById("cropCancel").disabled = false;
+      cropBusy = false;
     }
   }
   document.getElementById("cropDone")
