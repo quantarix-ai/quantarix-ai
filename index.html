@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- qv-build: 20270101-432 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
+<!-- qv-build: 20270101-433 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta http-equiv="Pragma" content="no-cache">
 <script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
@@ -3118,7 +3118,7 @@
     };
     reader.readAsDataURL(f);
   });
-  var FU_POLL_MS = 2500;
+  var FU_POLL_MS = 1500;
   var FU_TIMEOUT_MS = 180000;
 
   function telegramUser() {
@@ -3449,7 +3449,8 @@
     div.className = "fu-typing";
     div.setAttribute("role", "status");
     div.innerHTML = '<span class="fu-dots" aria-hidden="true">' +
-      "<i></i><i></i><i></i></span><span>Thinking…</span>";
+      "<i></i><i></i><i></i></span>" +
+      '<span class="fu-live">প্রশ্নটা পাঠাচ্ছি…</span>';
     fuThreadEl.appendChild(div);
     if (!noScroll) fuScroll(div);
     return div;
@@ -3599,7 +3600,16 @@
             : "উত্তর তৈরি করা যায়নি।", imageB64, selectedText, entry);
         return;
       }
-      // status new/processing: keep the typing indicator.
+      // Fix #433: live real status from the bot (which book
+      // it is searching, what step is running) -- replaces
+      // static Thinking. textContent only, never HTML.
+      var prog = fsField(fields, "progress_text");
+      if (prog && typingEl) {
+        var liveEl = typingEl.querySelector(".fu-live");
+        if (liveEl && liveEl.textContent !== prog) {
+          liveEl.textContent = prog;
+        }
+      }
     }
     fuShowFail(typingEl, q,
       "অনেকক্ষণ হয়ে গেছে, উত্তর এখনো আসেনি।", imageB64, selectedText, entry);
