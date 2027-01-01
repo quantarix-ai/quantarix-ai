@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- qv-build: 20270101-435 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
+<!-- qv-build: 20270101-436 (bump on EVERY page edit: old Quant View buttons self-check this marker and reload when it changes, fix #432) -->
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta http-equiv="Pragma" content="no-cache">
 <script>/* Theme (Tamim, 2026-12-14): apply last selected theme before paint. */try{var _t=localStorage.getItem("quantview-theme");if(_t==="dark"||_t==="light")document.documentElement.dataset.theme=_t;}catch(e){}</script>
@@ -4885,7 +4885,7 @@
    server now has a newer qv-build marker (first 2KB only,
    no-store) and reloads once with a cache-busting v. */
 (function () {
-  var BUILD = "20270101-432";
+  var BUILD = "20270101-436"; /* MUST equal qv-build marker above (fix #436: 433-435 bumped marker only, so page thought itself outdated and reloaded forever, stuck on opening) */
   function check() {
     try {
       fetch(location.pathname + "?_qvcheck=" + Date.now(), {
@@ -4894,6 +4894,11 @@
       }).then(function (r) { return r.text(); }).then(function (t) {
         var m = t.match(/qv-build:\s*([0-9A-Za-z-]+)/);
         if (!m || m[1] === BUILD) return;
+        /* Fix #436 loop guard that needs no storage: if this
+           URL already carries v=<that build>, we already
+           reloaded for it -- never reload again, even if
+           sessionStorage is unavailable in the WebView. */
+        if (new URLSearchParams(location.search).get("v") === m[1]) return;
         try {
           if (sessionStorage.getItem("qv-reloaded") === m[1]) return;
           sessionStorage.setItem("qv-reloaded", m[1]);
